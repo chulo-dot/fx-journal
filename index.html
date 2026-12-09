@@ -608,6 +608,14 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
           <label class="lbl" for="f-mode">Test type</label>
           <select class="sel" id="f-mode"><option value="backtest">Backtest</option><option value="forward">Forward test (paper)</option><option value="live">Live</option></select>
         </div>
+        <div class="full"><label class="lbl" for="f-frvp">Fixed range volume profile: where was your entry?</label><select class="sel" id="f-frvp"><option value="">Not tagged</option><option value="aboveVAH">Above value area (VAH)</option><option value="atVAH">At VAH</option><option value="abovePOC">Inside value, above POC</option><option value="atPOC">At POC</option><option value="belowPOC">Inside value, below POC</option><option value="atVAL">At VAL</option><option value="belowVAL">Below value area (VAL)</option><option value="atHVN">At high-volume node</option><option value="atLVN">At low-volume node / gap</option></select></div>
+        <div><label class="lbl" for="f-expect">Was my direction read right?</label><select class="sel" id="f-expect"><option value="">Not reviewed</option><option value="correct">Correct</option><option value="incorrect">Incorrect</option></select></div>
+        <div><label class="lbl" for="f-htf">Higher time frame bias at entry</label><select class="sel" id="f-htf"><option value="">Not tagged</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="neutral">Neutral</option></select></div>
+        <div><label class="lbl" for="f-vp">Volume profile confirmation (your number)</label><input class="inp" type="number" step="any" id="f-vp" inputmode="decimal" placeholder="Your own scale"></div>
+        <div><label class="lbl" for="f-time">Entry time (chart time, read as UTC)</label><input class="inp" type="time" id="f-time"></div>
+        <div><label class="lbl" for="f-be">Stop moved to breakeven?</label><select class="sel" id="f-be"><option value="0">No</option><option value="1">Yes</option></select></div>
+        <div><label class="lbl" for="f-pp">Partial taken (% of position)</label><input class="inp" type="number" step="any" min="0" max="99" id="f-pp" inputmode="decimal" placeholder="e.g. 50"></div>
+        <div class="full"><label class="lbl" for="f-ppx">Partial exit price</label><input class="inp" type="number" step="any" min="0" id="f-ppx" inputmode="decimal" placeholder="Price where the partial closed"></div>
         <div class="full">
           <label class="lbl" for="f-tag">Strategy</label>
           <input class="inp" id="f-tag" list="dl-tags" placeholder="Breakout, pullback…" autocomplete="off" maxlength="40">
@@ -1054,6 +1062,8 @@ const ALIASES = {
   screenshotAfter: ['screenshotafter', 'ssafter', 'afterscreenshot'],
   tag: ['strategy', 'tag', 'setup', 'tags'],
   notes: ['notes', 'note', 'comment', 'comments'],
+  mode: ['testtype', 'mode'], be: ['breakevenstop', 'breakeven', 'be'], partialPct: ['partial', 'partialpct'], partialPx: ['partialprice'],
+  frvp: ['frvp'], expect: ['directionread', 'expectation'], vp: ['vpconfirmation', 'vp'], htf: ['htfbias', 'htf'], time: ['entrytime', 'time'],
 };
 const parseBoolLoose = v => /^(y|yes|true|1)$/i.test(String(v ?? '').trim());
 const unformula = s => (/^'[=+\-@]/.test(s) ? s.slice(1) : s);
@@ -1097,6 +1107,9 @@ function importRows(rows, delim) {
       screenshotAfter: parseBoolLoose(get('screenshotAfter')),
       tag: unformula(String(get('tag')).trim()),
       notes: unformula(String(get('notes')).trim()),
+      mode: String(get('mode')).trim().toLowerCase(), be: parseBoolLoose(get('be')), partialPct: opt('partialPct'), partialPx: opt('partialPx'),
+      frvp: Object.keys(FRVP_LBL).find(k => k.toLowerCase() === String(get('frvp')).trim().toLowerCase() || FRVP_LBL[k].toLowerCase() === String(get('frvp')).trim().toLowerCase()) || '',
+      expect: String(get('expect')).trim().toLowerCase(), vp: opt('vp'), htf: String(get('htf')).trim().toLowerCase(), time: String(get('time')).trim(),
     });
   }
   return out;
@@ -1108,7 +1121,7 @@ function buildCSV(list) {
     if (text && /^[=+\-@]/.test(s)) s = "'" + s;
     return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   };
-  const head = ['Trade No', 'Date', 'Account Size', 'Side', 'PnL', '% Return', 'Pair', 'Asset Type', 'Time Frame', 'Lots', 'Entry', 'Exit', 'Stop', 'Risk', 'R Multiple', 'Screenshot Before', 'Screenshot After', 'Strategy', 'Notes'];
+  const head = ['Trade No', 'Date', 'Account Size', 'Side', 'PnL', '% Return', 'Pair', 'Asset Type', 'Time Frame', 'Lots', 'Entry', 'Exit', 'Stop', 'Risk', 'R Multiple', 'Screenshot Before', 'Screenshot After', 'Strategy', 'Notes', 'Test Type', 'Breakeven Stop', 'Partial %', 'Partial Price', 'FRVP', 'Direction Read', 'VP Confirmation', 'HTF Bias', 'Entry Time'];
   const lines = [head.join(',')];
   for (const t of list) {
     lines.push([
@@ -1118,6 +1131,8 @@ function buildCSV(list) {
       t.lots ?? '', t.entry ?? '', t.exit ?? '', t.stop ?? '', t.risk ?? '', isNum(t.rMult) ? +t.rMult.toFixed(6) : '',
       t.screenshotBefore ? 'Yes' : 'No', t.screenshotAfter ? 'Yes' : 'No',
       cell(t.tag, true), cell(t.notes, true),
+      MODE_LBL[t.mode], t.be ? 'Yes' : 'No', t.partialPct ?? '', t.partialPx ?? '', cell(FRVP_LBL[t.frvp] || '', true),
+      t.expect ? (t.expect === 'correct' ? 'Correct' : 'Incorrect') : '', t.vp ?? '', t.htf ? t.htf[0].toUpperCase() + t.htf.slice(1) : '', t.time || '',
     ].join(','));
   }
   return lines.join('\r\n');
@@ -1212,12 +1227,30 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 /* ---------- persistence ---------- */
 const numOrNull = v => (isNum(v) ? v : null);
 const MODE_LBL = { backtest: 'BACKTEST', forward: 'FORWARD', live: 'LIVE' }, MODE_CLS = { backtest: 'b-bt', forward: 'b-fw', live: 'b-lv' };
+const FRVP_LBL = {"aboveVAH": "Above value area (VAH)", "atVAH": "At VAH", "abovePOC": "Inside value, above POC", "atPOC": "At POC", "belowPOC": "Inside value, below POC", "atVAL": "At VAL", "belowVAL": "Below value area (VAL)", "atHVN": "At high-volume node", "atLVN": "At low-volume node / gap"};
+function encMeta(t) {
+  const p = [t.mode || 'backtest'];
+  if (t.be) p.push('be'); if (t.partialPct) p.push('pp' + t.partialPct); if (isNum(t.partialPx)) p.push('px' + t.partialPx); if (t.frvp) p.push('fr' + t.frvp);
+  if (t.expect) p.push(t.expect === 'correct' ? 'xc' : 'xi'); if (isNum(t.vp)) p.push('vp' + t.vp); if (t.htf) p.push({ bullish: 'hb', bearish: 'hr', neutral: 'hn' }[t.htf]); if (t.time) p.push('tm' + t.time);
+  return '[#' + p.join(';') + '] ';
+}
+function decMeta(raw) {
+  const s = String(raw || ''), m = s.match(/^\[#([^\]]*)\] ?/), o = { notes: s };
+  if (!m) return o;
+  o.notes = s.slice(m[0].length);
+  m[1].split(';').forEach((k, i) => { if (i === 0 && MODE_LBL[k]) o.mode = k; else if (k === 'be') o.be = true; else if (k.startsWith('pp')) o.partialPct = +k.slice(2); else if (k.startsWith('px')) o.partialPx = +k.slice(2); else if (k.startsWith('fr')) o.frvp = k.slice(2);
+    else if (k === 'xc') o.expect = 'correct'; else if (k === 'xi') o.expect = 'incorrect'; else if (k.startsWith('vp')) o.vp = +k.slice(2); else if (k === 'hb') o.htf = 'bullish'; else if (k === 'hr') o.htf = 'bearish'; else if (k === 'hn') o.htf = 'neutral'; else if (k.startsWith('tm')) o.time = k.slice(2); });
+  return o;
+}
 function normTrade(t) {
   return {
     id: t.id || uid(), seq: isNum(t.seq) ? t.seq : 0, date: t.date, side: t.side, pnl: t.pnl,
     accountSize: isNum(t.accountSize) && t.accountSize > 0 ? t.accountSize : null,
     pair: String(t.pair || '').toUpperCase().replace(/[^A-Z0-9/]/g, ''),
-    assetType: t.assetType === 'crypto' ? 'crypto' : 'forex', mode: MODE_LBL[t.mode] ? t.mode : 'backtest',
+    assetType: t.assetType === 'crypto' ? 'crypto' : 'forex', mode: MODE_LBL[t.mode] ? t.mode : 'backtest', be: !!t.be,
+    partialPct: isNum(t.partialPct) && t.partialPct > 0 && t.partialPct < 100 ? t.partialPct : null, partialPx: numOrNull(t.partialPx), frvp: FRVP_LBL[t.frvp] ? t.frvp : '',
+    expect: t.expect === 'correct' || t.expect === 'incorrect' ? t.expect : '', vp: isNum(t.vp) ? t.vp : null,
+    htf: ['bullish', 'bearish', 'neutral'].includes(t.htf) ? t.htf : '', time: /^\d{1,2}:\d{2}$/.test(t.time || '') ? t.time : '',
     timeframe: String(t.timeframe || '').trim().slice(0, 20),
     lots: numOrNull(t.lots), entry: numOrNull(t.entry), exit: numOrNull(t.exit), stop: numOrNull(t.stop), risk: numOrNull(t.risk),
     screenshotBefore: !!t.screenshotBefore, screenshotAfter: !!t.screenshotAfter,
@@ -1310,7 +1343,7 @@ function tradeToRow(t, uid) {
     account_size: t.accountSize, pair: t.pair, asset_type: t.assetType, timeframe: t.timeframe,
     lots: t.lots, entry: t.entry, exit: t.exit, stop: t.stop, risk: t.risk,
     screenshot_before: t.screenshotBefore, screenshot_after: t.screenshotAfter,
-    tag: t.tag, notes: '[#' + (t.mode || 'backtest') + '] ' + (t.notes || ''),
+    tag: t.tag, notes: encMeta(t) + (t.notes || ''),
   };
 }
 function rowToTrade(r) {
@@ -1318,8 +1351,7 @@ function rowToTrade(r) {
     id: r.id, seq: r.seq, date: r.date, side: r.side, pnl: r.pnl, accountSize: r.account_size,
     pair: r.pair, assetType: r.asset_type, timeframe: r.timeframe, lots: r.lots, entry: r.entry,
     exit: r.exit, stop: r.stop, risk: r.risk, screenshotBefore: r.screenshot_before, screenshotAfter: r.screenshot_after,
-    tag: r.tag, notes: String(r.notes || '').replace(/^\[#(backtest|forward|live)\] ?/, ''),
-    mode: (String(r.notes || '').match(/^\[#(backtest|forward|live)\]/) || [])[1],
+    tag: r.tag, ...decMeta(r.notes),
   });
 }
 function setCloudStatus(status, extra) {
@@ -1904,10 +1936,10 @@ function strategyTable() {
 }
 
 /* ---------- Trades ---------- */
-const COLS = [['tradeNo', '#', 'r'], ['date', 'Date'], ['assetType', 'Market'], ['mode', 'Type'], ['pair', 'Pair'], ['side', 'Side'], ['timeframe', 'TF'],
+const COLS = [['date', 'Date'], ['time', 'Time'], ['assetType', 'Market'], ['mode', 'Type'], ['pair', 'Pair'], ['side', 'Side'], ['timeframe', 'TF'],
   ['lots', 'Lots', 'r'], ['entry', 'Entry', 'r'], ['exit', 'Exit', 'r'],
-  ['pnl', 'P&L', 'r'], ['equity', 'Account', 'r'], ['ret', 'Acct %', 'r'], ['move', 'Move %', 'r'], ['rMult', 'R', 'r'],
-  ['screenshotBefore', 'SS Before'], ['screenshotAfter', 'SS After'], ['tag', 'Strategy'], ['notes', 'Notes']];
+  ['pnl', 'P&L', 'r'], ['equity', 'Account', 'r'], ['ret', 'Acct %', 'r'], ['move', 'Move %', 'r'], ['rMult', 'R', 'r'], ['be', 'BE'], ['partialPct', 'Partial'], ['frvp', 'FRVP'],
+  ['expect', 'Direction read'], ['htf', 'HTF bias'], ['vp', 'VP conf.', 'r'], ['tag', 'Strategy'], ['notes', 'Notes']];
 function fillSelect(sel, opts, cur) {
   sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
   sel.value = opts.some(o => o[0] === cur) ? cur : '';
@@ -1937,7 +1969,7 @@ function filteredTrades() {
 }
 function tradeRow(t) {
   const ssBadge = v => `<span class="badge ${v ? 'b-yes' : 'b-no'}">${v ? 'YES' : 'NO'}</span>`;
-  return `<tr><td class="r dim">${t.tradeNo}</td><td>${t.date}</td>
+  return `<tr><td>${t.date}</td><td>${t.time || '<span class="faint">—</span>'}</td>
     <td><span class="badge ${t.assetType === 'crypto' ? 'b-crypto' : 'b-forex'}">${t.assetType === 'crypto' ? 'CRYPTO' : 'FOREX'}</span></td>
     <td><span class="badge ${MODE_CLS[t.mode]}">${MODE_LBL[t.mode]}</span></td>
     <td class="pair">${esc(t.pair) || '<span class="faint">—</span>'}</td>
@@ -1949,7 +1981,8 @@ function tradeRow(t) {
     <td class="r ${sgnCls(t.ret)}">${fmtPct(t.ret, 2, true)}</td>
     <td class="r ${sgnCls(t.move)}" title="Price move from entry to exit, in your trade direction"><b>${fmtPct(t.move, 2, true)}</b></td>
     <td class="r ${sgnCls(t.rMult)}">${isNum(t.rMult) ? fmtNum(t.rMult) + 'R' : '—'}</td>
-    <td>${ssBadge(t.screenshotBefore)}</td><td>${ssBadge(t.screenshotAfter)}</td>
+    <td>${t.be ? '<span class="badge b-yes">BE</span>' : '<span class="faint">—</span>'}</td><td class="r">${t.partialPct ? t.partialPct + '%' + (isNum(t.partialPx) ? ' @ ' + fmtPx(t.partialPx) : '') : '<span class="faint">—</span>'}</td><td>${t.frvp ? esc(FRVP_LBL[t.frvp]) : '<span class="faint">—</span>'}</td>
+    <td>${t.expect ? `<span class="${sgnCls(t.expect === 'correct' ? 1 : -1)}">${t.expect === 'correct' ? 'Correct' : 'Incorrect'}</span>` : '<span class="faint">—</span>'}</td><td>${t.htf ? t.htf[0].toUpperCase() + t.htf.slice(1) : '<span class="faint">—</span>'}</td><td class="r">${isNum(t.vp) ? t.vp : '<span class="faint">—</span>'}</td>
     <td>${esc(t.tag) || '<span class="faint">—</span>'}</td><td class="ellip" title="${esc(t.notes)}">${esc(t.notes)}</td>
     <td class="act"><button data-action="edit" data-id="${t.id}" aria-label="Edit trade on ${t.date}">Edit</button><button class="del" data-action="del" data-id="${t.id}" aria-label="Delete trade on ${t.date}">Delete</button></td></tr>`;
 }
@@ -2061,8 +2094,16 @@ function renderEdge() {
   const head = `<div class="row" style="margin-bottom:10px"><label class="lbl" for="e-mode" style="margin:0">Show</label><select class="sel" id="e-mode" style="width:auto"><option value="">All test types</option><option value="backtest">Backtest</option><option value="forward">Forward test</option><option value="live">Live</option></select></div>`;
   if (!ts.length) { el.innerHTML = head + '<div class="card"><div class="empty"><h2>No trades to analyse</h2><p>Log trades and tag them Backtest, Forward test or Live to see where your edge is.</p></div></div>'; $('#e-mode').value = em; return; }
   const o = statsFor(ts), DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const vps = ts.map(t => t.vp).filter(isNum).sort((a, b) => a - b), q1 = +(vps[Math.floor(vps.length / 3)] || 0).toFixed(2), q2 = +(vps[Math.floor(vps.length * 2 / 3)] || 0).toFixed(2);
+  const vpB = t => (!isNum(t.vp) ? 'No VP value' : vps.length < 6 ? 'Value entered' : t.vp < q1 ? `Low (below ${q1})` : t.vp < q2 ? `Mid (${q1} to ${q2})` : `High (${q2} and above)`);
+  const rev = ts.filter(t => t.expect), rc = rev.filter(t => t.expect === 'correct').length;
   const dims = [['Test type', t => MODE_LBL[t.mode]], ['Strategy', t => t.tag || 'No strategy'], ['Pair', t => t.pair || 'No pair'], ['Side', t => t.side.toUpperCase()],
-    ['Day of week', t => DAYS[new Date(t.date + 'T00:00:00Z').getUTCDay()]], ['Timeframe', t => t.timeframe || 'None']];
+    ['Day of week', t => DAYS[new Date(t.date + 'T00:00:00Z').getUTCDay()]], ['Timeframe', t => t.timeframe || 'None'], ['FRVP location', t => (t.frvp ? FRVP_LBL[t.frvp] : 'Not tagged')], ['Breakeven stop', t => (t.be ? 'Moved to BE' : 'Not moved')], ['Partial take', t => (t.partialPct ? 'Took partial' : 'Full position')],
+    ['Direction read', t => (t.expect === 'correct' ? 'Correct' : t.expect === 'incorrect' ? 'Incorrect' : 'Not reviewed')],
+    ['HTF alignment', t => (!t.htf ? 'Not tagged' : t.htf === 'neutral' ? 'Neutral HTF' : (t.side === 'long') === (t.htf === 'bullish') ? 'With HTF bias' : 'Against HTF bias')],
+    ['Session (UTC)', t => { if (!t.time) return 'No time'; const h = +t.time.split(':')[0]; return h < 8 ? 'Asia 00-08' : h < 13 ? 'London 08-13' : h < 21 ? 'New York 13-21' : 'Late 21-24'; }],
+    ['Entry hour (UTC)', t => (t.time ? t.time.split(':')[0].padStart(2, '0') + ':00' : 'No time')],
+    ['VP confirmation', vpB]];
   const all = [], tables = dims.map(([name, fn]) => {
     const g = new Map(); ts.forEach(t => { const k = fn(t); (g.get(k) || g.set(k, []).get(k)).push(t); });
     const rows = [...g].map(([k, a]) => ({ k, st: statsFor(a) })).sort((x, y) => y.st.exp - x.st.exp);
@@ -2082,6 +2123,10 @@ function renderEdge() {
     <div><dt>Avg R</dt><dd class="${sgnCls(o.avgR)}">${isNum(o.avgR) ? fmtNum(o.avgR) + 'R' : '\u2014'}</dd><small>needs risk amount on trades</small></div>
     <div><dt>Win rate</dt><dd>${fmtPct(o.wr, 1)}</dd><small>${o.n} trades</small></div>
     <div><dt>Profit factor</dt><dd>${isNum(o.pf) ? fmtNum(o.pf) : '\u2014'}</dd><small>gross profit / gross loss</small></div>
+    <div><dt>Direction read right</dt><dd>${rev.length ? fmtPct(rc / rev.length, 0) : '\u2014'}</dd><small>${rev.length} reviewed</small></div>
+    <div><dt>Right but lost</dt><dd>${rev.filter(t => t.expect === 'correct' && t.pnl < 0).length}</dd><small>entry, stop or exit problem</small></div>
+    <div><dt>Wrong but won</dt><dd>${rev.filter(t => t.expect === 'incorrect' && t.pnl > 0).length}</dd><small>luck or good exit</small></div>
+    <div><dt>Breakeven exits</dt><dd>${ts.filter(t => t.pnl === 0).length}</dd><small>P&amp;L exactly 0</small></div>
     <div><dt>Longest losing streak</dt><dd>${o.maxL}</dd><small>plan for this</small></div></dl>
     <p class="hint" style="margin-top:8px">${esc(verdict)}</p></div>
     <div class="ins" style="margin-bottom:10px"><div class="card"><div class="card-title">Where your edge is</div><ul>${li(best)}</ul></div><div class="card"><div class="card-title">What is leaking money</div><ul>${li(worst)}</ul></div></div>
@@ -2196,7 +2241,7 @@ function openTrade(id, pre) {
   setNum('f-lots', p.lots); setNum('f-risk', p.risk); setNum('f-entry', p.entry); setNum('f-exit', p.exit); setNum('f-stop', p.stop);
   $('#f-ssb-yes').checked = !!p.screenshotBefore; $('#f-ssb-no').checked = !p.screenshotBefore;
   $('#f-ssa-yes').checked = !!p.screenshotAfter; $('#f-ssa-no').checked = !p.screenshotAfter;
-  $('#f-tag').value = p.tag || ''; $('#f-mode').value = p.mode || state.ui.lastMode || 'backtest'; $('#f-notes').value = p.notes || '';
+  $('#f-tag').value = p.tag || ''; $('#f-mode').value = p.mode || state.ui.lastMode || 'backtest'; $('#f-frvp').value = p.frvp || ''; $('#f-be').value = p.be ? '1' : '0'; setNum('f-pp', p.partialPct); setNum('f-ppx', p.partialPx); $('#f-expect').value = p.expect || ''; $('#f-htf').value = p.htf || ''; setNum('f-vp', p.vp); $('#f-time').value = p.time || ''; $('#f-notes').value = p.notes || '';
   $('#f-more').open = !!(p.lots || p.risk || p.entry || p.exit || p.stop || p.screenshotBefore || p.screenshotAfter);
   $$('#f-trade .err').forEach(e => { e.hidden = true; });
   $$('#f-trade .invalid').forEach(e => e.classList.remove('invalid'));
@@ -2227,7 +2272,7 @@ function saveTrade() {
     assetType: marketEl && marketEl.value === 'crypto' ? 'crypto' : 'forex', timeframe: $('#f-tf').value,
     lots: opt('f-lots'), risk: opt('f-risk'), entry: opt('f-entry'), exit: opt('f-exit'), stop: opt('f-stop'),
     screenshotBefore: $('#f-ssb-yes').checked, screenshotAfter: $('#f-ssa-yes').checked,
-    tag: $('#f-tag').value, notes: $('#f-notes').value, mode: $('#f-mode').value,
+    tag: $('#f-tag').value, notes: $('#f-notes').value, mode: $('#f-mode').value, frvp: $('#f-frvp').value, be: $('#f-be').value === '1', partialPct: opt('f-pp'), partialPx: opt('f-ppx'), expect: $('#f-expect').value, htf: $('#f-htf').value, vp: opt('f-vp'), time: $('#f-time').value,
   });
   state.ui.lastMode = data.mode;
   const id = state.ui.editing;
@@ -2374,11 +2419,13 @@ document.addEventListener('click', e => {
       if (!(lots > 0) || !Number.isFinite(entry) || !Number.isFinite(exit) || !sideEl) {
         toast('Fill in Lots, Entry and Exit first'); break;
       }
-      const crypto = $('#f-crypto').checked;
-      const sign = sideEl.value === 'long' ? 1 : -1;
-      const pnl = crypto ? (exit - entry) * lots * sign : (exit - entry) * lots * 100000 * sign;
+      const crypto = $('#f-crypto').checked, sign = sideEl.value === 'long' ? 1 : -1, pair = $('#f-pair').value.toUpperCase().replace(/[^A-Z]/g, '');
+      const pp = $('#f-pp').valueAsNumber, ppx = $('#f-ppx').valueAsNumber, fr = pp > 0 && pp < 100 && Number.isFinite(ppx) ? pp / 100 : 0;
+      const pr = parsePair(pair), gold = pair.startsWith('XAU'), cross = !crypto && !gold && pr && pr.quote !== 'USD' && pr.base !== 'USD';
+      const leg = (px, l) => { const d = (px - entry) * l * sign; return crypto ? d : gold ? d * 100 : pr && pr.base === 'USD' ? d * 100000 / px : d * 100000; };
+      const pnl = leg(exit, lots * (1 - fr)) + (fr ? leg(ppx, lots * fr) : 0);
       $('#f-pnl').value = +pnl.toFixed(2);
-      toast('P&L calculated — adjust it by hand if you need to');
+      toast(cross ? 'Cross pair: result is in the quote currency, convert to USD by hand' : fr ? 'P&L calculated including your partial take' : 'P&L calculated — adjust it by hand if you need to');
       break;
     }
     case 'signout': if (sb) sb.auth.signOut(); break;
