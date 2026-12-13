@@ -444,6 +444,8 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
         <button role="tab" id="tab-analytics" data-tab="analytics" aria-selected="false" aria-controls="v-analytics">Analytics</button>
         <button role="tab" id="tab-summary" data-tab="summary" aria-selected="false" aria-controls="v-summary">Summary</button>
         <button role="tab" id="tab-edge" data-tab="edge" aria-selected="false" aria-controls="v-edge">Edge</button>
+        <button role="tab" id="tab-stats" data-tab="stats" aria-selected="false" aria-controls="v-stats">Stats</button>
+        <button role="tab" id="tab-weekly" data-tab="weekly" aria-selected="false" aria-controls="v-weekly">Weekly</button>
       </div>
       <span class="scope-note" id="scopeNote" aria-live="polite"></span>
     </div>
@@ -518,6 +520,8 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
 
       <section class="view" id="v-summary" role="tabpanel" aria-labelledby="tab-summary" hidden></section>
       <section class="view" id="v-edge" role="tabpanel" aria-labelledby="tab-edge" hidden></section>
+      <section class="view" id="v-stats" role="tabpanel" aria-labelledby="tab-stats" hidden></section>
+      <section class="view" id="v-weekly" role="tabpanel" aria-labelledby="tab-weekly" hidden></section>
     </div>
   </main>
 </div>
@@ -553,7 +557,7 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
         </div>
         <div>
           <label class="lbl" for="f-tf">Time frame traded</label>
-          <input class="inp" id="f-tf" list="dl-tf" placeholder="15min, 45min, 1H…" autocomplete="off" maxlength="20">
+          <select class="sel" id="f-tf"><option value="">—</option><option>1min</option><option>3min</option><option>5min</option><option>15min</option><option>30min</option><option>1H</option><option>4H</option></select>
         </div>
         <div class="full">
           <span class="lbl" id="f-side-lbl">Side</span>
@@ -608,6 +612,7 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
           <label class="lbl" for="f-mode">Test type</label>
           <select class="sel" id="f-mode"><option value="backtest">Backtest</option><option value="forward">Forward test (paper)</option><option value="live">Live</option></select>
         </div>
+        <div class="full"><div class="fields" id="f-j"></div></div>
         <div class="full"><label class="lbl" for="f-frvp">Fixed range volume profile: where was your entry?</label><select class="sel" id="f-frvp"><option value="">Not tagged</option><option value="aboveVAH">Above value area (VAH)</option><option value="atVAH">At VAH</option><option value="abovePOC">Inside value, above POC</option><option value="atPOC">At POC</option><option value="belowPOC">Inside value, below POC</option><option value="atVAL">At VAL</option><option value="belowVAL">Below value area (VAL)</option><option value="atHVN">At high-volume node</option><option value="atLVN">At low-volume node / gap</option></select></div>
         <div><label class="lbl" for="f-expect">Was my direction read right?</label><select class="sel" id="f-expect"><option value="">Not reviewed</option><option value="correct">Correct</option><option value="incorrect">Incorrect</option></select></div>
         <div><label class="lbl" for="f-htf">Higher time frame bias at entry</label><select class="sel" id="f-htf"><option value="">Not tagged</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="neutral">Neutral</option></select></div>
@@ -770,7 +775,7 @@ function enrich(trades, startBalance) {
     const rMult = isNum(t.risk) && t.risk > 0 && isNum(t.pnl) ? t.pnl / t.risk : null;
     const move = isNum(t.entry) && t.entry > 0 && isNum(t.exit) ? (t.exit - t.entry) / t.entry * (t.side === 'long' ? 1 : -1) : null;
     eq += isNum(t.pnl) ? t.pnl : 0;
-    return Object.assign({}, t, { equity, equityAuto: !manual, ret, rMult, move, tradeNo: tradeNoOf(t.seq) });
+    return Object.assign({}, t, { equity, equityAuto: !manual, ret, rMult, move, aR: aR(t), tradeNo: tradeNoOf(t.seq) });
   });
 }
 
@@ -1092,12 +1097,12 @@ function importRows(rows, delim) {
     const sideRaw = String(get('side')).trim().toLowerCase();
     if (sideRaw !== 'long' && sideRaw !== 'short') { out.errors.push({ row: rowNo, msg: `Side "${String(get('side')).trim()}" must be Long or Short.` }); continue; }
     const pnl = parseNumLoose(get('pnl'), dc);
-    if (pnl === null) { out.errors.push({ row: rowNo, msg: `PnL "${String(get('pnl')).trim()}" is not a number.` }); continue; }
+    if (pnl === null && String(get('taken')).trim().toUpperCase() !== 'N') { out.errors.push({ row: rowNo, msg: `PnL "${String(get('pnl')).trim()}" is not a number.` }); continue; }
     const opt = k => { const v = parseNumLoose(get(k), dc); return v === null ? null : v; };
     const acc = opt('accountSize');
     const assetRaw = String(get('assetType')).trim().toLowerCase();
     out.trades.push({
-      date, side: sideRaw, pnl,
+      ...jcells(get), date, side: sideRaw, pnl,
       accountSize: acc !== null && acc > 0 ? acc : null,
       pair: unformula(String(get('pair')).trim()).toUpperCase().replace(/[^A-Z0-9/]/g, ''),
       assetType: assetRaw === 'crypto' ? 'crypto' : 'forex',
@@ -1121,7 +1126,7 @@ function buildCSV(list) {
     if (text && /^[=+\-@]/.test(s)) s = "'" + s;
     return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   };
-  const head = ['Trade No', 'Date', 'Account Size', 'Side', 'PnL', '% Return', 'Pair', 'Asset Type', 'Time Frame', 'Lots', 'Entry', 'Exit', 'Stop', 'Risk', 'R Multiple', 'Screenshot Before', 'Screenshot After', 'Strategy', 'Notes', 'Test Type', 'Breakeven Stop', 'Partial %', 'Partial Price', 'FRVP', 'Direction Read', 'VP Confirmation', 'HTF Bias', 'Entry Time'];
+  const head = ['Trade No', 'Date', 'Account Size', 'Side', 'PnL', '% Return', 'Pair', 'Asset Type', 'Time Frame', 'Lots', 'Entry', 'Exit', 'Stop', 'Risk', 'R Multiple', 'Screenshot Before', 'Screenshot After', 'Strategy', 'Notes', 'Test Type', 'Breakeven Stop', 'Partial %', 'Partial Price', 'FRVP', 'Direction Read', 'VP Confirmation', 'HTF Bias', 'Entry Time', ...Object.values(JT)];
   const lines = [head.join(',')];
   for (const t of list) {
     lines.push([
@@ -1132,7 +1137,7 @@ function buildCSV(list) {
       t.screenshotBefore ? 'Yes' : 'No', t.screenshotAfter ? 'Yes' : 'No',
       cell(t.tag, true), cell(t.notes, true),
       MODE_LBL[t.mode], t.be ? 'Yes' : 'No', t.partialPct ?? '', t.partialPx ?? '', cell(FRVP_LBL[t.frvp] || '', true),
-      t.expect ? (t.expect === 'correct' ? 'Correct' : 'Incorrect') : '', t.vp ?? '', t.htf ? t.htf[0].toUpperCase() + t.htf.slice(1) : '', t.time || '',
+      t.expect ? (t.expect === 'correct' ? 'Correct' : 'Incorrect') : '', t.vp ?? '', t.htf ? t.htf[0].toUpperCase() + t.htf.slice(1) : '', t.time || '', ...jcsv(t),
     ].join(','));
   }
   return lines.join('\r\n');
@@ -1242,7 +1247,8 @@ function decMeta(raw) {
     else if (k === 'xc') o.expect = 'correct'; else if (k === 'xi') o.expect = 'incorrect'; else if (k.startsWith('vp')) o.vp = +k.slice(2); else if (k === 'hb') o.htf = 'bullish'; else if (k === 'hr') o.htf = 'bearish'; else if (k === 'hn') o.htf = 'neutral'; else if (k.startsWith('tm')) o.time = k.slice(2); });
   return o;
 }
-function normTrade(t) {
+function normTrade(t) { return Object.assign(normTrade0(t), jnorm(t)); }
+function normTrade0(t) {
   return {
     id: t.id || uid(), seq: isNum(t.seq) ? t.seq : 0, date: t.date, side: t.side, pnl: t.pnl,
     accountSize: isNum(t.accountSize) && t.accountSize > 0 ? t.accountSize : null,
@@ -1257,7 +1263,7 @@ function normTrade(t) {
     tag: String(t.tag || '').trim(), notes: String(t.notes || '').trim(),
   };
 }
-const validTrade = t => t && isIso(t.date) && (t.side === 'long' || t.side === 'short') && isNum(t.pnl);
+const validTrade = t => t && isIso(t.date) && (t.side === 'long' || t.side === 'short') && (isNum(t.pnl) || t.taken === 'N');
 function cleanSettings(o) {
   const d = DEFAULT_SETTINGS, out = {};
   out.startBalance = isNum(o.startBalance) && o.startBalance > 0 ? o.startBalance : d.startBalance;
@@ -1279,6 +1285,7 @@ function load() {
       if (Array.isArray(o.trades)) state.trades = o.trades.filter(validTrade).map(normTrade);
       state.seq = Math.max(0, +o.seq || 0, ...state.trades.map(t => t.seq));
       if (o.settings) state.settings = cleanSettings(o.settings);
+      state.weekly = o.weekly && typeof o.weekly === 'object' ? o.weekly : {};
     } catch (e) { /* corrupted entry: start clean */ }
   }
 }
@@ -1287,7 +1294,7 @@ function loadTheme() {
 }
 function save() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ trades: state.trades, seq: state.seq, settings: state.settings }));
+    localStorage.setItem(KEY, JSON.stringify({ trades: state.trades, seq: state.seq, settings: state.settings, weekly: state.weekly }));
     storageOk = true;
   } catch (e) { storageOk = false; }
   scheduleCloudSync();
@@ -1343,7 +1350,7 @@ function tradeToRow(t, uid) {
     account_size: t.accountSize, pair: t.pair, asset_type: t.assetType, timeframe: t.timeframe,
     lots: t.lots, entry: t.entry, exit: t.exit, stop: t.stop, risk: t.risk,
     screenshot_before: t.screenshotBefore, screenshot_after: t.screenshotAfter,
-    tag: t.tag, notes: encMeta(t) + (t.notes || ''),
+    tag: t.tag, notes: encMeta(t) + (t.notes || ''), ...jrow(t),
   };
 }
 function rowToTrade(r) {
@@ -1351,7 +1358,7 @@ function rowToTrade(r) {
     id: r.id, seq: r.seq, date: r.date, side: r.side, pnl: r.pnl, accountSize: r.account_size,
     pair: r.pair, assetType: r.asset_type, timeframe: r.timeframe, lots: r.lots, entry: r.entry,
     exit: r.exit, stop: r.stop, risk: r.risk, screenshotBefore: r.screenshot_before, screenshotAfter: r.screenshot_after,
-    tag: r.tag, ...decMeta(r.notes),
+    tag: r.tag, ...jfromrow(r), ...decMeta(r.notes),
   });
 }
 function setCloudStatus(status, extra) {
@@ -1389,6 +1396,7 @@ async function cloudSyncNow() {
   }
   const s = await sb.from('settings').upsert({ user_id: uid, data: state.settings, updated_at: new Date().toISOString() });
   if (s.error) throw s.error;
+  await weeklySync(uid);
   setCloudStatus('saved');
 }
 async function bootstrapCloud() {
@@ -1401,9 +1409,10 @@ async function bootstrapCloud() {
   if (sr.error) throw sr.error;
   state.trades = (tr.data || []).map(rowToTrade);
   state.seq = Math.max(0, 0, ...state.trades.map(t => t.seq));
+  await weeklyLoad(uid);
   state.settings = cleanSettings(Object.assign({}, DEFAULT_SETTINGS, (sr.data && sr.data.data) || {}));
 }
-function resetLocalState() {
+function resetLocalState() { state.weekly = {};
   state.trades = []; state.seq = 0; state.settings = Object.assign({}, DEFAULT_SETTINGS);
   state.ui.editing = null; state.ui.page = 1;
 }
@@ -1460,11 +1469,13 @@ const inScope = t => state.ui.scope === 'all' || t.side === state.ui.scope;
 const inRange = t => (!state.ui.from || t.date >= state.ui.from) && (!state.ui.to || t.date <= state.ui.to);
 function recompute() {
   const s = state.settings;
-  D.all = enrich(state.trades, s.startBalance);
+  D.all = enrich(state.trades.filter(t => t.taken !== 'N'), s.startBalance);
+  D.skip = enrich(state.trades.filter(t => t.taken === 'N'), 0).map(t => Object.assign(t, { equity: null, ret: null, rMult: null, move: null }));
   D.balance = s.startBalance + sum(D.all.map(t => (isNum(t.pnl) ? t.pnl : 0)));
   D.anchor = D.all.length ? D.all[D.all.length - 1].date : todayISO();
   D.range = D.all.filter(inRange);
   D.view = D.range.filter(inScope);
+  D.skipView = D.skip.filter(t => inRange(t) && inScope(t));
   D.ds = dailySeries(D.range);
   D.stats = stats(D.view);
   const before = state.ui.from ? D.all.filter(t => inScope(t) && t.date < state.ui.from) : [];
@@ -1939,7 +1950,7 @@ function strategyTable() {
 const COLS = [['date', 'Date'], ['time', 'Time'], ['assetType', 'Market'], ['mode', 'Type'], ['pair', 'Pair'], ['side', 'Side'], ['timeframe', 'TF'],
   ['lots', 'Lots', 'r'], ['entry', 'Entry', 'r'], ['exit', 'Exit', 'r'],
   ['pnl', 'P&L', 'r'], ['equity', 'Account', 'r'], ['ret', 'Acct %', 'r'], ['move', 'Move %', 'r'], ['rMult', 'R', 'r'], ['be', 'BE'], ['partialPct', 'Partial'], ['frvp', 'FRVP'],
-  ['expect', 'Direction read'], ['htf', 'HTF bias'], ['vp', 'VP conf.', 'r'], ['tag', 'Strategy'], ['notes', 'Notes']];
+  ['expect', 'Direction read'], ['htf', 'HTF bias'], ['vp', 'VP conf.', 'r'], ['taken', 'Taken'], ['setup', 'Setup'], ['grade', 'Grade'], ['aR', 'Actual R', 'r'], ['rule', 'Rule broken'], ['replayMonth', 'Replay mo.'], ['tag', 'Strategy'], ['notes', 'Notes']];
 function fillSelect(sel, opts, cur) {
   sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
   sel.value = opts.some(o => o[0] === cur) ? cur : '';
@@ -1947,7 +1958,7 @@ function fillSelect(sel, opts, cur) {
 }
 function filteredTrades() {
   const u = state.ui;
-  let list = D.view;
+  let list = D.view.concat(D.skipView);
   if (u.tq) { const q = u.tq.toLowerCase(); list = list.filter(t => [t.date, t.pair, t.tag, t.notes, t.side, t.timeframe, t.mode].join(' ').toLowerCase().includes(q)); }
   if (u.tmode) list = list.filter(t => t.mode === u.tmode);
   if (u.tasset) list = list.filter(t => t.assetType === u.tasset);
@@ -1983,7 +1994,7 @@ function tradeRow(t) {
     <td class="r ${sgnCls(t.rMult)}">${isNum(t.rMult) ? fmtNum(t.rMult) + 'R' : '—'}</td>
     <td>${t.be ? '<span class="badge b-yes">BE</span>' : '<span class="faint">—</span>'}</td><td class="r">${t.partialPct ? t.partialPct + '%' + (isNum(t.partialPx) ? ' @ ' + fmtPx(t.partialPx) : '') : '<span class="faint">—</span>'}</td><td>${t.frvp ? esc(FRVP_LBL[t.frvp]) : '<span class="faint">—</span>'}</td>
     <td>${t.expect ? `<span class="${sgnCls(t.expect === 'correct' ? 1 : -1)}">${t.expect === 'correct' ? 'Correct' : 'Incorrect'}</span>` : '<span class="faint">—</span>'}</td><td>${t.htf ? t.htf[0].toUpperCase() + t.htf.slice(1) : '<span class="faint">—</span>'}</td><td class="r">${isNum(t.vp) ? t.vp : '<span class="faint">—</span>'}</td>
-    <td>${esc(t.tag) || '<span class="faint">—</span>'}</td><td class="ellip" title="${esc(t.notes)}">${esc(t.notes)}</td>
+    ${jtd(t)}<td>${esc(t.tag) || '<span class="faint">—</span>'}</td><td class="ellip title="${esc(t.notes)}">${esc(t.notes)}</td>
     <td class="act"><button data-action="edit" data-id="${t.id}" aria-label="Edit trade on ${t.date}">Edit</button><button class="del" data-action="del" data-id="${t.id}" aria-label="Delete trade on ${t.date}">Delete</button></td></tr>`;
 }
 function renderTrades() {
@@ -2150,6 +2161,8 @@ function renderActive() {
   else if (t === 'calc') renderCalc();
   else if (t === 'summary') renderSummary();
   else if (t === 'edge') renderEdge();
+  else if (t === 'stats') renderStats();
+  else if (t === 'weekly') renderWeekly();
   else renderAnalytics();
 }
 function presetFrom(p, anchor) {
@@ -2235,7 +2248,7 @@ function openTrade(id, pre) {
   const crypto = p.assetType === 'crypto';
   $('#f-forex').checked = !crypto; $('#f-crypto').checked = crypto;
   $('#f-pair').value = p.pair || '';
-  $('#f-tf').value = p.timeframe || '';
+  jtf(p.timeframe); jfill(p);
   $('#f-long').checked = p.side === 'long'; $('#f-short').checked = p.side === 'short';
   setNum('f-pnl', p.pnl); setNum('f-acct', t ? t.accountSize : null);
   setNum('f-lots', p.lots); setNum('f-risk', p.risk); setNum('f-entry', p.entry); setNum('f-exit', p.exit); setNum('f-stop', p.stop);
@@ -2262,13 +2275,13 @@ function saveTrade() {
   const bad = (id, errId, msg) => { fieldErr(id, errId, msg); first = first || id || 'f-long'; };
   if (!isIso(date)) bad('f-date', 'e-date', 'Enter the day the trade closed, between 1990 and 2100.');
   if (!sideEl) bad(null, 'e-side', 'Choose Long or Short.');
-  if (!Number.isFinite(pnl)) bad('f-pnl', 'e-pnl', 'Enter profit or loss as a number, for example 45.50 or -20.');
+  if (!Number.isFinite(pnl) && $('#j-taken').value !== 'N') bad('f-pnl', 'e-pnl', 'Enter profit or loss as a number, for example 45.50 or -20.');
   if (Number.isFinite(acct) && acct <= 0) bad('f-acct', 'e-acct', 'Account size must be above 0, or leave it blank.');
   if (first) { $('#' + first).focus(); return; }
   const opt = id => { const v = $('#' + id).valueAsNumber; return Number.isFinite(v) ? v : null; };
   const marketEl = $('input[name=f-market]:checked');
   const data = normTrade({
-    date, side: sideEl.value, pnl, accountSize: Number.isFinite(acct) ? acct : null, pair: $('#f-pair').value,
+    date, side: sideEl.value, pnl: Number.isFinite(pnl) ? pnl : null, ...jread(), accountSize: Number.isFinite(acct) ? acct : null, pair: $('#f-pair').value,
     assetType: marketEl && marketEl.value === 'crypto' ? 'crypto' : 'forex', timeframe: $('#f-tf').value,
     lots: opt('f-lots'), risk: opt('f-risk'), entry: opt('f-entry'), exit: opt('f-exit'), stop: opt('f-stop'),
     screenshotBefore: $('#f-ssb-yes').checked, screenshotAfter: $('#f-ssa-yes').checked,
@@ -2320,7 +2333,7 @@ function saveSettings() {
 }
 function exportCSV() {
   if (!D.all.length) { toast('Nothing to export yet'); return; }
-  const blob = new Blob(['\ufeff' + buildCSV(D.all)], { type: 'text/csv;charset=utf-8' });
+  const blob = new Blob(['\ufeff' + buildCSV(D.all.concat(D.skip))], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `fx-journal-${todayISO()}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
@@ -2444,7 +2457,7 @@ document.addEventListener('keydown', e => {
   if (typing || e.ctrlKey || e.metaKey || e.altKey || $('dialog[open]')) return;
   if (e.key === 'n') { e.preventDefault(); openTrade(); }
   else if (e.key === '/') { e.preventDefault(); setTab('trades'); $('#t-q').focus(); }
-  else if (/^[1-6]$/.test(e.key)) setTab(['dash', 'trades', 'calc', 'analytics', 'summary', 'edge'][+e.key - 1]);
+  else if (/^[1-8]$/.test(e.key)) setTab(['dash', 'trades', 'calc', 'analytics', 'summary', 'edge', 'stats', 'weekly'][+e.key - 1]);
 });
 $$('input[name=scope]').forEach(r => r.addEventListener('change', () => setScope(r.value)));
 ['#d-from', '#d-to'].forEach(id => $(id).addEventListener('change', () => {
@@ -2501,6 +2514,102 @@ $('#f-gate').addEventListener('submit', async e => {
   }
 });
 
+/* ================= JOURNAL UPGRADE ================= */
+const JT = { replayMonth: 'Replay Month', practiced: 'Practiced On', setup: 'Setup', taken: 'Taken', zone: 'Zone', cond: 'Market Condition', news: 'News Nearby', grade: 'Grade', checklist: 'Checklist Followed', rule: 'Rule Broken', plannedR: 'Planned R', exitType: 'Exit Type', mfe: 'Max Favorable R', mae: 'Max Adverse R', mistake: 'Mistake Tag', ssBF: 'Screenshot Before File', ssAF: 'Screenshot After File', actualR: 'Actual R (override)' };
+const JNUM = ['plannedR', 'mfe', 'mae', 'actualR'];
+const JOPT = { setup: 'M1_ACC,M1_DIST,M2_ACC,M2_DIST,OTHER', taken: 'Y,N', zone: 'Premium,Discount,Equilibrium', cond: 'Trending,Ranging,News-driven', news: 'Y,N', grade: 'A,B,C', checklist: 'Y,N', rule: 'none,supply_above,no_vp_confirm,news,early_entry,wrong_zone,liquidity,other', exitType: 'TP,SL,BE,Manual,Time', mistake: 'none,early,late,ignored_rule,bad_stop,liquidated' };
+Object.keys(JOPT).forEach(k => { JOPT[k] = JOPT[k].split(','); });
+const JCOL = { replayMonth: 'replay_month', practiced: 'practiced', setup: 'setup', taken: 'taken', zone: 'zone', cond: 'cond', news: 'news', grade: 'grade', checklist: 'checklist', rule: 'rule', plannedR: 'planned_r', exitType: 'exit_type', mfe: 'mfe', mae: 'mae', mistake: 'mistake', ssBF: 'ss_before_file', ssAF: 'ss_after_file', actualR: 'actual_r' };
+Object.keys(JT).forEach(k => { ALIASES[k] = [JT[k].toLowerCase().replace(/[^a-z0-9]/g, '')]; });
+state.weekly = {};
+function jnorm(t) {
+  const o = {};
+  Object.keys(JT).forEach(k => {
+    let v = t[k];
+    if (JNUM.includes(k)) o[k] = isNum(v) ? v : null;
+    else if (JOPT[k]) o[k] = JOPT[k].find(x => x.toLowerCase() === String(v ?? '').trim().toLowerCase()) || (k === 'taken' ? 'Y' : '');
+    else if (k === 'practiced') o[k] = isIso(v) ? v : '';
+    else if (k === 'replayMonth') o[k] = /^\d{4}-\d{2}$/.test(String(v || '').trim()) ? String(v).trim() : '';
+    else o[k] = String(v ?? '').trim().slice(0, 80);
+  });
+  return o;
+}
+function aR(t) {
+  if (isNum(t.actualR)) return t.actualR;
+  if (isNum(t.entry) && isNum(t.stop) && isNum(t.exit) && t.entry !== t.stop) return (t.exit - t.entry) * (t.side === 'long' ? 1 : -1) / Math.abs(t.entry - t.stop);
+  return null;
+}
+const jrow = t => Object.fromEntries(Object.keys(JT).map(k => [JCOL[k], t[k] === '' ? null : t[k]]));
+const jfromrow = r => Object.fromEntries(Object.keys(JT).map(k => [k, r[JCOL[k]]]));
+const jcells = get => Object.fromEntries(Object.keys(JT).map(k => [k, JNUM.includes(k) ? parseNumLoose(get(k)) : String(get(k) || '').trim()]));
+const jcsv = t => Object.keys(JT).map(k => { const v = t[k] == null ? '' : String(t[k]); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; });
+const dash = '<span class="faint">—</span>';
+const jtd = t => `<td>${t.taken === 'N' ? '<span class="badge b-warn">SKIPPED</span>' : '<span class="badge b-yes">TAKEN</span>'}</td><td>${esc(t.setup) || dash}</td><td>${esc(t.grade) || dash}</td><td class="r ${sgnCls(t.aR)}">${isNum(t.aR) ? fmtNum(t.aR) + 'R' : '—'}</td><td>${t.rule && t.rule !== 'none' ? esc(t.rule) : dash}</td><td>${esc(t.replayMonth) || dash}</td>`;
+$('#f-j').innerHTML = '<div class="hint" style="grid-column:1/-1">Grade A/B/C before you see the result. Taken = N logs a skipped setup (P&amp;L optional, kept out of money stats). Actual R is worked out from Entry, Stop and Exit unless you type an override.</div>' +
+  Object.keys(JT).map(k => {
+    const id = 'j-' + k; let c;
+    if (JOPT[k]) c = `<select class="sel" id="${id}">${(k === 'taken' ? [] : ['']).concat(JOPT[k]).map(o => `<option value="${o}">${o || '—'}</option>`).join('')}</select>`;
+    else if (JNUM.includes(k)) c = `<input class="inp" type="number" step="any" id="${id}" inputmode="decimal">`;
+    else c = `<input class="inp" id="${id}" ${k === 'practiced' ? 'type="date"' : 'maxlength="80"'} ${k === 'replayMonth' ? 'placeholder="2022-03 (blank = from Date)"' : ''}>`;
+    return `<div><label class="lbl" for="${id}">${JT[k]}</label>${c}</div>`;
+  }).join('');
+function jtf(v) { const s = $('#f-tf'); if (v && ![...s.options].some(o => o.value === v)) s.add(new Option(v, v)); s.value = v || ''; }
+function jfill(p) { Object.keys(JT).forEach(k => { let v = p[k]; if (k === 'practiced' && !v) v = todayISO(); if (k === 'taken' && !v) v = 'Y'; $('#j-' + k).value = v == null ? '' : v; }); }
+function jread() {
+  const o = {};
+  Object.keys(JT).forEach(k => { const v = $('#j-' + k).value; o[k] = JNUM.includes(k) ? (v === '' ? null : +v) : v; });
+  const d = $('#f-date').value; if (!o.replayMonth && isIso(d)) o.replayMonth = d.slice(0, 7);
+  return o;
+}
+/* weekly notes cloud */
+async function weeklySync(uid) {
+  const rows = Object.entries(state.weekly).map(([week, note]) => ({ user_id: uid, week, note }));
+  if (rows.length) { const x = await sb.from('weekly_reviews').upsert(rows, { onConflict: 'user_id,week' }); if (x.error) throw x.error; }
+}
+async function weeklyLoad(uid) {
+  const x = await sb.from('weekly_reviews').select('week,note').eq('user_id', uid);
+  state.weekly = {}; if (!x.error) (x.data || []).forEach(r => { state.weekly[r.week] = r.note; });
+}
+/* Stats tab */
+const rf = v => (isNum(v) ? fmtNum(v) + 'R' : '—');
+function grp(list, fn) {
+  const g = new Map();
+  list.forEach(t => { const k = fn(t) || 'Not set'; (g.get(k) || g.set(k, []).get(k)).push(t); });
+  return [...g].map(([k, a]) => { const r = a.map(t => t.aR).filter(isNum); return { k, n: a.length, wr: r.length ? r.filter(x => x > 0).length / r.length : null, avg: r.length ? sum(r) / r.length : null, tot: sum(r), lost: sum(r.filter(x => x < 0)) }; }).sort((a, b) => String(a.k).localeCompare(String(b.k)));
+}
+function gTable(title, rows, lost) {
+  return `<div class="card edge-sec"><div class="card-title">${title}</div><table class="tbl"><thead><tr><th>Group</th><th class="r">Trades</th><th class="r">Win %</th><th class="r">Avg R</th><th class="r">Total R</th>${lost ? '<th class="r">R lost</th>' : ''}</tr></thead><tbody>` +
+    (rows.map(o => `<tr><td>${esc(o.k)}</td><td class="r">${o.n}</td><td class="r">${fmtPct(o.wr, 0)}</td><td class="r ${sgnCls(o.avg)}">${rf(o.avg)}</td><td class="r ${sgnCls(o.tot)}">${rf(o.tot)}</td>${lost ? `<td class="r neg">${rf(o.lost)}</td>` : ''}</tr>`).join('') || '<tr><td colspan="6" class="faint">No data</td></tr>') + '</tbody></table></div>';
+}
+function renderStats() {
+  const el = $('#v-stats'), L = D.view, S = D.skipView;
+  if (!L.length && !S.length) { el.innerHTML = emptyJournal(); return; }
+  const sp = [['Setup', t => t.setup], ['Time frame', t => t.timeframe], ['Side', t => t.side], ['Replay month', t => t.replayMonth], ['Grade', t => t.grade], ['Market condition', t => t.cond]];
+  const pl = L.filter(t => isNum(t.plannedR) && isNum(t.aR)), pa = pl.length ? sum(pl.map(t => t.plannedR)) / pl.length : null, aa = pl.length ? sum(pl.map(t => t.aR)) / pl.length : null;
+  el.innerHTML = '<div class="note" style="margin-bottom:10px">Taken trades use the current scope and date filters. Win % and R use Actual R. Skipped setups appear only in the comparison and rule tables.</div>' +
+    gTable('Taken (Y) vs skipped (N)', grp(L.concat(S), t => (t.taken === 'N' ? 'Skipped (N)' : 'Taken (Y)'))) +
+    gTable('Checklist followed', grp(L, t => (t.checklist === 'Y' ? 'Followed (Y)' : t.checklist === 'N' ? 'Not followed (N)' : ''))) +
+    gTable('Rule broken: count and R lost (taken and skipped)', grp(L.concat(S).filter(t => t.rule && t.rule !== 'none'), t => t.rule), true) +
+    `<div class="card edge-sec"><div class="card-title">Planned R vs actual R</div><dl class="kv"><div><dt>Avg planned R</dt><dd>${rf(pa)}</dd><small>${pl.length} trades with both</small></div><div><dt>Avg actual R</dt><dd class="${sgnCls(aa)}">${rf(aa)}</dd><small>same trades</small></div></dl></div>` +
+    sp.map(([n, f]) => gTable('By ' + n.toLowerCase(), grp(L, f))).join('');
+}
+/* Weekly tab */
+function renderWeekly() {
+  const el = $('#v-weekly'), day = state.ui.wday || todayISO(), d = dow(day), mon = addDays(day, d === 0 ? -6 : 1 - d), sun = addDays(mon, 6);
+  const wk = state.trades.filter(t => t.practiced && t.practiced >= mon && t.practiced <= sun);
+  const months = new Set(wk.map(t => t.replayMonth).filter(Boolean)), ck = wk.filter(t => t.checklist);
+  const cnt = {}; wk.forEach(t => { if (t.rule && t.rule !== 'none') cnt[t.rule] = (cnt[t.rule] || 0) + 1; });
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  el.innerHTML = `<div class="row" style="margin-bottom:10px"><label class="lbl" for="w-day" style="margin:0">Week containing</label><input class="inp" type="date" id="w-day" value="${day}" style="width:auto"><span class="scope-note">Mon ${mon} to Sun ${sun}, by Practiced On date</span></div>
+  <div class="grid kpis">${kpi('Sessions', String(months.size), 'distinct replay months', 'accent')}${kpi('Trades logged', String(wk.length), 'including skipped', 'green')}${kpi('Checklist followed', ck.length ? fmtPct(ck.filter(t => t.checklist === 'Y').length / ck.length, 0) : '—', `${ck.length} answered`, 'amber')}</div>
+  <div class="card" style="margin-bottom:10px"><div class="card-title">Top 3 rule breaks</div>${top.length ? '<ol style="padding-left:18px">' + top.map(([k, n]) => `<li><b>${esc(k)}</b> <span class="faint">× ${n}</span></li>`).join('') + '</ol>' : '<p class="hint">No rule breaks logged this week.</p>'}</div>
+  <div class="card"><div class="card-title">The one rule I will fix next week</div><textarea class="txt" id="w-note" rows="3">${esc(state.weekly[mon] || '')}</textarea></div>`;
+}
+$('#v-weekly').addEventListener('change', e => { if (e.target.id === 'w-day' && e.target.value) { state.ui.wday = e.target.value; renderWeekly(); } });
+$('#v-weekly').addEventListener('input', debounce(e => {
+  if (e.target.id !== 'w-note') return;
+  const day = state.ui.wday || todayISO(), d = dow(day); state.weekly[addDays(day, d === 0 ? -6 : 1 - d)] = e.target.value; save();
+}, 400));
 /* ---------- start ---------- */
 if (CLOUD_ENABLED) { loadTheme(); renderAll(); initAuth(); } else { load(); renderAll(); }
 
