@@ -297,6 +297,27 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
 .ins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .ins ul{list-style:none;padding:0;display:flex;flex-direction:column;gap:5px;font-size:12px}
 @media (max-width:720px){.ins{grid-template-columns:minmax(0,1fr)}}
+/* ---------- add-trade modal ---------- */
+#dlg-trade{width:min(700px,calc(100vw - 24px))}
+#dlg-trade .dlg-h{padding:16px 24px}
+.dlg-tabs{flex:0 0 auto;display:flex;gap:2px;padding:6px 24px 0;border-bottom:1px solid var(--border);background:var(--surface);overflow-x:auto;scrollbar-width:none}
+.dlg-tabs button{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:10px 14px;font:600 12px var(--sans);color:var(--text-dim);cursor:pointer;white-space:nowrap;border-radius:4px 4px 0 0}
+.dlg-tabs button:hover{color:var(--text);background:var(--surface2)}
+.dlg-tabs button[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent)}
+#dlg-trade .dlg-b{padding:24px 24px 28px;min-height:min(430px,45dvh)}
+#dlg-trade .dlg-f{padding:14px 24px}
+#dlg-trade .fields{gap:22px 18px}
+#dlg-trade .lbl{font-size:10.5px;margin-bottom:8px}
+#dlg-trade .inp,#dlg-trade .txt{padding:10px 12px;font-size:12.5px}
+#dlg-trade .sel{padding:10px 30px 10px 12px;font-size:12.5px}
+#dlg-trade .txt{font-size:13px;line-height:1.5}
+#dlg-trade .seg label{padding:9px 12px}
+#dlg-trade .hint{margin-top:7px;line-height:1.45}
+#dlg-trade .err{margin-top:6px}
+#dlg-trade details summary{padding:4px 0}
+#dlg-trade details[open] summary{margin-bottom:2px!important}
+.sec-h{font:700 10px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--text-faint);border-left:2px solid var(--border2);padding-left:8px;margin:6px 0 -6px}
+.tpanel[hidden]{display:none}
 /* ---------- responsive ---------- */
 @media (max-width:1180px){
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -537,99 +558,134 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
 <dialog id="dlg-trade" aria-labelledby="dt-title">
   <form id="f-trade" novalidate>
     <div class="dlg-h"><span id="dt-title">Add trade</span><button type="button" class="dlg-x" data-action="close-dlg" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dlg-tabs" role="tablist" aria-label="Trade sections">
+      <button type="button" role="tab" id="tt-core" data-ttab="core" aria-selected="true" aria-controls="tp-core">Core</button>
+      <button type="button" role="tab" id="tt-setup" data-ttab="setup" aria-selected="false" aria-controls="tp-setup" tabindex="-1">Setup &amp; confluence</button>
+      <button type="button" role="tab" id="tt-review" data-ttab="review" aria-selected="false" aria-controls="tp-review" tabindex="-1">Execution &amp; review</button>
+    </div>
     <div class="dlg-b">
-      <div class="fields">
-        <div>
-          <label class="lbl" for="f-date">Date closed</label>
-          <input class="inp" type="date" id="f-date" required>
-          <div class="err" id="e-date" hidden></div>
-        </div>
-        <div class="full">
-          <span class="lbl" id="f-market-lbl">Market</span>
-          <div class="seg" role="radiogroup" aria-labelledby="f-market-lbl">
-            <input type="radio" name="f-market" id="f-forex" value="forex" checked><label for="f-forex">Forex</label>
-            <input type="radio" name="f-market" id="f-crypto" value="crypto"><label for="f-crypto">Crypto</label>
+
+      <!-- ===== CORE ===== -->
+      <div class="tpanel" id="tp-core" role="tabpanel" aria-labelledby="tt-core">
+        <div class="fields">
+          <div>
+            <label class="lbl" for="f-date">Date closed</label>
+            <input class="inp" type="date" id="f-date" required>
+            <div class="err" id="e-date" hidden></div>
           </div>
-        </div>
-        <div>
-          <label class="lbl" for="f-pair" id="f-pair-lbl">Pair</label>
-          <input class="inp" id="f-pair" list="dl-pairs" placeholder="USDCAD" autocomplete="off" maxlength="16">
-        </div>
-        <div>
-          <label class="lbl" for="f-tf">Time frame traded</label>
-          <select class="sel" id="f-tf"><option value="">—</option><option>1min</option><option>3min</option><option>5min</option><option>15min</option><option>30min</option><option>1H</option><option>4H</option></select>
-        </div>
-        <div class="full">
-          <span class="lbl" id="f-side-lbl">Side</span>
-          <div class="row" role="radiogroup" aria-labelledby="f-side-lbl">
-            <div class="seg long" style="flex:1"><input type="radio" name="f-side" id="f-long" value="long"><label for="f-long">Long</label></div>
-            <div class="seg short" style="flex:1"><input type="radio" name="f-side" id="f-short" value="short"><label for="f-short">Short</label></div>
+          <div>
+            <label class="lbl" for="f-mode">Test type</label>
+            <select class="sel" id="f-mode"><option value="backtest">Backtest</option><option value="forward">Forward test (paper)</option><option value="live">Live</option></select>
           </div>
-          <div class="err" id="e-side" hidden></div>
-        </div>
-        <div>
-          <label class="lbl" for="f-pnl">Profit / loss</label>
-          <div class="row" style="gap:6px">
-            <input class="inp" type="number" step="any" id="f-pnl" inputmode="decimal" placeholder="45.50 or -20" style="flex:1">
-            <button type="button" class="btn btn-sm" data-action="calc-pnl" title="Auto-calculate from lots, entry and exit">Auto <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg></button>
-          </div>
-          <div class="hint">Type it in yourself, or fill in Lots, Entry and Exit below and tap Auto.</div>
-          <div class="err" id="e-pnl" hidden></div>
-        </div>
-        <div>
-          <label class="lbl" for="f-acct">Account size at entry</label>
-          <input class="inp" type="number" step="any" min="0" id="f-acct" inputmode="decimal">
-          <div class="hint">Optional. Leave blank to use balance plus earlier P&amp;L.</div>
-          <div class="err" id="e-acct" hidden></div>
-        </div>
-        <div class="full">
-          <details id="f-more">
-            <summary class="lbl" style="cursor:pointer;margin:0">More details (optional)</summary>
-            <div class="fields" style="margin-top:12px">
-              <div><label class="lbl" for="f-lots">Lots</label><input class="inp" type="number" step="any" min="0" id="f-lots" inputmode="decimal"></div>
-              <div><label class="lbl" for="f-risk">Risk amount</label><input class="inp" type="number" step="any" min="0" id="f-risk" inputmode="decimal"></div>
-              <div><label class="lbl" for="f-entry">Entry price</label><input class="inp" type="number" step="any" min="0" id="f-entry" inputmode="decimal"></div>
-              <div><label class="lbl" for="f-exit">Exit price</label><input class="inp" type="number" step="any" min="0" id="f-exit" inputmode="decimal"></div>
-              <div><label class="lbl" for="f-stop">Stop loss</label><input class="inp" type="number" step="any" min="0" id="f-stop" inputmode="decimal"></div>
-              <div class="full">
-                <span class="lbl" id="f-ssb-lbl">Screenshot taken before trade?</span>
-                <div class="seg" role="radiogroup" aria-labelledby="f-ssb-lbl">
-                  <input type="radio" name="f-ssb" id="f-ssb-yes" value="yes"><label for="f-ssb-yes">Yes</label>
-                  <input type="radio" name="f-ssb" id="f-ssb-no" value="no" checked><label for="f-ssb-no">No</label>
-                </div>
-              </div>
-              <div class="full">
-                <span class="lbl" id="f-ssa-lbl">Screenshot taken after trade?</span>
-                <div class="seg" role="radiogroup" aria-labelledby="f-ssa-lbl">
-                  <input type="radio" name="f-ssa" id="f-ssa-yes" value="yes"><label for="f-ssa-yes">Yes</label>
-                  <input type="radio" name="f-ssa" id="f-ssa-no" value="no" checked><label for="f-ssa-no">No</label>
-                </div>
-              </div>
+          <div class="full">
+            <span class="lbl" id="f-market-lbl">Market</span>
+            <div class="seg" role="radiogroup" aria-labelledby="f-market-lbl">
+              <input type="radio" name="f-market" id="f-forex" value="forex" checked><label for="f-forex">Forex</label>
+              <input type="radio" name="f-market" id="f-crypto" value="crypto"><label for="f-crypto">Crypto</label>
             </div>
-          </details>
-        </div>
-        <div class="full">
-          <label class="lbl" for="f-mode">Test type</label>
-          <select class="sel" id="f-mode"><option value="backtest">Backtest</option><option value="forward">Forward test (paper)</option><option value="live">Live</option></select>
-        </div>
-        <div class="full"><div class="fields" id="f-j"></div></div>
-        <div class="full"><label class="lbl" for="f-frvp">Fixed range volume profile: where was your entry?</label><select class="sel" id="f-frvp"><option value="">Not tagged</option><option value="aboveVAH">Above value area (VAH)</option><option value="atVAH">At VAH</option><option value="abovePOC">Inside value, above POC</option><option value="atPOC">At POC</option><option value="belowPOC">Inside value, below POC</option><option value="atVAL">At VAL</option><option value="belowVAL">Below value area (VAL)</option><option value="atHVN">At high-volume node</option><option value="atLVN">At low-volume node / gap</option></select></div>
-        <div><label class="lbl" for="f-expect">Was my direction read right?</label><select class="sel" id="f-expect"><option value="">Not reviewed</option><option value="correct">Correct</option><option value="incorrect">Incorrect</option></select></div>
-        <div><label class="lbl" for="f-htf">Higher time frame bias at entry</label><select class="sel" id="f-htf"><option value="">Not tagged</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="neutral">Neutral</option></select></div>
-        <div><label class="lbl" for="f-vp">Volume profile confirmation (your number)</label><input class="inp" type="number" step="any" id="f-vp" inputmode="decimal" placeholder="Your own scale"></div>
-        <div><label class="lbl" for="f-time">Entry time (chart time, read as UTC)</label><input class="inp" type="time" id="f-time"></div>
-        <div><label class="lbl" for="f-be">Stop moved to breakeven?</label><select class="sel" id="f-be"><option value="0">No</option><option value="1">Yes</option></select></div>
-        <div><label class="lbl" for="f-pp">Partial taken (% of position)</label><input class="inp" type="number" step="any" min="0" max="99" id="f-pp" inputmode="decimal" placeholder="e.g. 50"></div>
-        <div class="full"><label class="lbl" for="f-ppx">Partial exit price</label><input class="inp" type="number" step="any" min="0" id="f-ppx" inputmode="decimal" placeholder="Price where the partial closed"></div>
-        <div class="full">
-          <label class="lbl" for="f-tag">Strategy</label>
-          <input class="inp" id="f-tag" list="dl-tags" placeholder="Breakout, pullback…" autocomplete="off" maxlength="40">
-        </div>
-        <div class="full">
-          <label class="lbl" for="f-notes">Notes</label>
-          <textarea class="txt" id="f-notes" rows="3" placeholder="Why you took it, what you saw, what to repeat or avoid."></textarea>
+          </div>
+          <div>
+            <label class="lbl" for="f-pair" id="f-pair-lbl">Pair</label>
+            <input class="inp" id="f-pair" list="dl-pairs" placeholder="USDCAD" autocomplete="off" maxlength="16">
+          </div>
+          <div>
+            <label class="lbl" for="f-tf">Time frame traded</label>
+            <select class="sel" id="f-tf"><option value="">—</option><option>1min</option><option>3min</option><option>5min</option><option>15min</option><option>30min</option><option>1H</option><option>4H</option></select>
+          </div>
+          <div class="full" id="f-bt">
+            <div class="fields">
+              <span data-jf="practiced"></span>
+              <span data-jf="replayMonth"></span>
+            </div>
+          </div>
+          <div class="full">
+            <span class="lbl" id="f-side-lbl">Side</span>
+            <div class="row" role="radiogroup" aria-labelledby="f-side-lbl">
+              <div class="seg long" style="flex:1"><input type="radio" name="f-side" id="f-long" value="long"><label for="f-long">Long</label></div>
+              <div class="seg short" style="flex:1"><input type="radio" name="f-side" id="f-short" value="short"><label for="f-short">Short</label></div>
+            </div>
+            <div class="err" id="e-side" hidden></div>
+          </div>
+          <div>
+            <label class="lbl" for="f-pnl">Profit / loss</label>
+            <div class="row" style="gap:6px">
+              <input class="inp" type="number" step="any" id="f-pnl" inputmode="decimal" placeholder="45.50 or -20" style="flex:1">
+              <button type="button" class="btn btn-sm" data-action="calc-pnl" title="Auto-calculate from lots, entry and exit">Auto <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg></button>
+            </div>
+            <div class="hint" id="f-pnl-hint">Type it in yourself, or fill in Lots, Entry and Exit below and tap Auto.</div>
+            <div class="err" id="e-pnl" hidden></div>
+          </div>
+          <div>
+            <label class="lbl" for="f-acct">Account size at entry</label>
+            <input class="inp" type="number" step="any" min="0" id="f-acct" inputmode="decimal">
+            <div class="hint">Optional. Leave blank to use balance plus earlier P&amp;L.</div>
+            <div class="err" id="e-acct" hidden></div>
+          </div>
+          <div class="full">
+            <details id="f-more">
+              <summary class="lbl" style="cursor:pointer;margin:0">Price &amp; size details (optional)</summary>
+              <div class="fields" style="margin-top:16px">
+                <div><label class="lbl" for="f-lots">Lots</label><input class="inp" type="number" step="any" min="0" id="f-lots" inputmode="decimal"></div>
+                <div><label class="lbl" for="f-risk">Risk amount</label><input class="inp" type="number" step="any" min="0" id="f-risk" inputmode="decimal"></div>
+                <div><label class="lbl" for="f-entry">Entry price</label><input class="inp" type="number" step="any" min="0" id="f-entry" inputmode="decimal"></div>
+                <div><label class="lbl" for="f-exit">Exit price</label><input class="inp" type="number" step="any" min="0" id="f-exit" inputmode="decimal"></div>
+                <div><label class="lbl" for="f-stop">Stop loss</label><input class="inp" type="number" step="any" min="0" id="f-stop" inputmode="decimal"></div>
+              </div>
+            </details>
+          </div>
         </div>
       </div>
+
+      <!-- ===== SETUP & CONFLUENCE ===== -->
+      <div class="tpanel" id="tp-setup" role="tabpanel" aria-labelledby="tt-setup" hidden>
+        <div class="fields">
+          <div class="full hint" style="margin:0">Grade A/B/C before you see the result. Taken = N logs a skipped setup (P&amp;L optional, kept out of money stats).</div>
+          <h4 class="sec-h full">Setup</h4>
+          <span data-jf="setup"></span>
+          <span data-jf="taken"></span>
+          <span data-jf="zone"></span>
+          <span data-jf="cond"></span>
+          <span data-jf="news"></span>
+          <span data-jf="grade"></span>
+          <span data-jf="checklist"></span>
+          <div>
+            <label class="lbl" for="f-tag">Strategy</label>
+            <input class="inp" id="f-tag" list="dl-tags" placeholder="Breakout, pullback…" autocomplete="off" maxlength="40">
+          </div>
+          <h4 class="sec-h full">Confluence</h4>
+          <div class="full"><label class="lbl" for="f-frvp">Fixed range volume profile: where was your entry?</label><select class="sel" id="f-frvp"><option value="">Not tagged</option><option value="aboveVAH">Above value area (VAH)</option><option value="atVAH">At VAH</option><option value="abovePOC">Inside value, above POC</option><option value="atPOC">At POC</option><option value="belowPOC">Inside value, below POC</option><option value="atVAL">At VAL</option><option value="belowVAL">Below value area (VAL)</option><option value="atHVN">At high-volume node</option><option value="atLVN">At low-volume node / gap</option></select></div>
+          <div><label class="lbl" for="f-vp">Volume profile confirmation</label><input class="inp" type="number" step="any" id="f-vp" inputmode="decimal" placeholder="Your own scale"></div>
+          <div><label class="lbl" for="f-htf">Higher time frame bias at entry</label><select class="sel" id="f-htf"><option value="">Not tagged</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="neutral">Neutral</option></select></div>
+          <div><label class="lbl" for="f-expect">Was my direction read right?</label><select class="sel" id="f-expect"><option value="">Not reviewed</option><option value="correct">Correct</option><option value="incorrect">Incorrect</option></select></div>
+        </div>
+      </div>
+
+      <!-- ===== EXECUTION & REVIEW ===== -->
+      <div class="tpanel" id="tp-review" role="tabpanel" aria-labelledby="tt-review" hidden>
+        <div class="fields">
+          <h4 class="sec-h full" style="margin-top:0">Management</h4>
+          <div><label class="lbl" for="f-time">Entry time (chart time, read as UTC)</label><input class="inp" type="time" id="f-time"></div>
+          <div><label class="lbl" for="f-be">Stop moved to breakeven?</label><select class="sel" id="f-be"><option value="0">No</option><option value="1">Yes</option></select></div>
+          <div><label class="lbl" for="f-pp">Partial taken (% of position)</label><input class="inp" type="number" step="any" min="0" max="99" id="f-pp" inputmode="decimal" placeholder="e.g. 50"></div>
+          <div><label class="lbl" for="f-ppx">Partial exit price</label><input class="inp" type="number" step="any" min="0" id="f-ppx" inputmode="decimal" placeholder="Price where the partial closed"></div>
+          <span data-jf="exitType"></span>
+          <span data-jf="plannedR"></span>
+          <h4 class="sec-h full">R &amp; review</h4>
+          <span data-jf="mfe"></span>
+          <span data-jf="mae"></span>
+          <span data-jf="actualR"></span>
+          <span data-jf="rule"></span>
+          <span data-jf="mistake"></span>
+          <h4 class="sec-h full">Screenshots</h4>
+          <span data-jf="ssBF"></span>
+          <span data-jf="ssAF"></span>
+          <div class="full">
+            <label class="lbl" for="f-notes">Notes</label>
+            <textarea class="txt" id="f-notes" rows="4" placeholder="Why you took it, what you saw, what to repeat or avoid."></textarea>
+          </div>
+        </div>
+      </div>
+
     </div>
     <div class="dlg-f">
       <button type="button" class="btn" data-action="close-dlg">Cancel</button>
@@ -1247,7 +1303,13 @@ function decMeta(raw) {
     else if (k === 'xc') o.expect = 'correct'; else if (k === 'xi') o.expect = 'incorrect'; else if (k.startsWith('vp')) o.vp = +k.slice(2); else if (k === 'hb') o.htf = 'bullish'; else if (k === 'hr') o.htf = 'bearish'; else if (k === 'hn') o.htf = 'neutral'; else if (k.startsWith('tm')) o.time = k.slice(2); });
   return o;
 }
-function normTrade(t) { return Object.assign(normTrade0(t), jnorm(t)); }
+function normTrade(t) {
+  const o = Object.assign(normTrade0(t), jnorm(t));
+  /* Screenshot flags stay in the schema/CSV/cloud, but are derived: a file name or link means yes. */
+  o.screenshotBefore = o.screenshotBefore || !!o.ssBF;
+  o.screenshotAfter = o.screenshotAfter || !!o.ssAF;
+  return o;
+}
 function normTrade0(t) {
   return {
     id: t.id || uid(), seq: isNum(t.seq) ? t.seq : 0, date: t.date, side: t.side, pnl: t.pnl,
@@ -2252,13 +2314,18 @@ function openTrade(id, pre) {
   $('#f-long').checked = p.side === 'long'; $('#f-short').checked = p.side === 'short';
   setNum('f-pnl', p.pnl); setNum('f-acct', t ? t.accountSize : null);
   setNum('f-lots', p.lots); setNum('f-risk', p.risk); setNum('f-entry', p.entry); setNum('f-exit', p.exit); setNum('f-stop', p.stop);
-  $('#f-ssb-yes').checked = !!p.screenshotBefore; $('#f-ssb-no').checked = !p.screenshotBefore;
-  $('#f-ssa-yes').checked = !!p.screenshotAfter; $('#f-ssa-no').checked = !p.screenshotAfter;
   $('#f-tag').value = p.tag || ''; $('#f-mode').value = p.mode || state.ui.lastMode || 'backtest'; $('#f-frvp').value = p.frvp || ''; $('#f-be').value = p.be ? '1' : '0'; setNum('f-pp', p.partialPct); setNum('f-ppx', p.partialPx); $('#f-expect').value = p.expect || ''; $('#f-htf').value = p.htf || ''; setNum('f-vp', p.vp); $('#f-time').value = p.time || ''; $('#f-notes').value = p.notes || '';
-  $('#f-more').open = !!(p.lots || p.risk || p.entry || p.exit || p.stop || p.screenshotBefore || p.screenshotAfter);
+  $('#f-more').open = !!(p.lots || p.risk || p.entry || p.exit || p.stop);
   $$('#f-trade .err').forEach(e => { e.hidden = true; });
   $$('#f-trade .invalid').forEach(e => e.classList.remove('invalid'));
   updateAcctPlaceholder();
+  /* legacy flag = marked "yes" earlier but no file name saved: keep it until the user clears it */
+  state.ui.ssLegacy = { b: !!(p.screenshotBefore && !p.ssBF), a: !!(p.screenshotAfter && !p.ssAF) };
+  const dm = ($('#f-date').value || '').slice(0, 7);
+  state.ui.rmAuto = !p.replayMonth || p.replayMonth === dm;
+  if (state.ui.rmAuto) $('#j-replayMonth').value = dm;
+  syncModalExtras();
+  setTradeTab('core');
   $('#dlg-trade').showModal();
   $('#f-date').focus();
 }
@@ -2277,14 +2344,14 @@ function saveTrade() {
   if (!sideEl) bad(null, 'e-side', 'Choose Long or Short.');
   if (!Number.isFinite(pnl) && $('#j-taken').value !== 'N') bad('f-pnl', 'e-pnl', 'Enter profit or loss as a number, for example 45.50 or -20.');
   if (Number.isFinite(acct) && acct <= 0) bad('f-acct', 'e-acct', 'Account size must be above 0, or leave it blank.');
-  if (first) { $('#' + first).focus(); return; }
+  if (first) { setTradeTab('core'); $('#' + first).focus(); return; }
   const opt = id => { const v = $('#' + id).valueAsNumber; return Number.isFinite(v) ? v : null; };
   const marketEl = $('input[name=f-market]:checked');
   const data = normTrade({
     date, side: sideEl.value, pnl: Number.isFinite(pnl) ? pnl : null, ...jread(), accountSize: Number.isFinite(acct) ? acct : null, pair: $('#f-pair').value,
     assetType: marketEl && marketEl.value === 'crypto' ? 'crypto' : 'forex', timeframe: $('#f-tf').value,
     lots: opt('f-lots'), risk: opt('f-risk'), entry: opt('f-entry'), exit: opt('f-exit'), stop: opt('f-stop'),
-    screenshotBefore: $('#f-ssb-yes').checked, screenshotAfter: $('#f-ssa-yes').checked,
+    screenshotBefore: !!(state.ui.ssLegacy && state.ui.ssLegacy.b), screenshotAfter: !!(state.ui.ssLegacy && state.ui.ssLegacy.a),
     tag: $('#f-tag').value, notes: $('#f-notes').value, mode: $('#f-mode').value, frvp: $('#f-frvp').value, be: $('#f-be').value === '1', partialPct: opt('f-pp'), partialPx: opt('f-ppx'), expect: $('#f-expect').value, htf: $('#f-htf').value, vp: opt('f-vp'), time: $('#f-time').value,
   });
   state.ui.lastMode = data.mode;
@@ -2378,6 +2445,8 @@ function drill(patch) {
 document.addEventListener('click', e => {
   const tab = e.target.closest('[data-tab]');
   if (tab) { setTab(tab.dataset.tab); return; }
+  const ttab = e.target.closest('[data-ttab]');
+  if (ttab) { setTradeTab(ttab.dataset.ttab); return; }
   const pre = e.target.closest('[data-preset]');
   if (pre) { state.ui.preset = pre.dataset.preset; if (state.ui.preset === 'all') { state.ui.from = ''; state.ui.to = ''; } renderAll(); return; }
   const srt = e.target.closest('[data-sort]');
@@ -2426,11 +2495,12 @@ document.addEventListener('click', e => {
         entry: i.entry, exit: isNum(i.exit) ? i.exit : null, stop: r.stop, risk: +r.riskUsed.toFixed(2), pnl: isNum(r.preview) ? +r.preview.toFixed(2) : null });
       break;
     }
+    case 'ss-clear': if (state.ui.ssLegacy) state.ui.ssLegacy[d.k] = false; syncModalExtras(); break;
     case 'calc-pnl': {
       const lots = $('#f-lots').valueAsNumber, entry = $('#f-entry').valueAsNumber, exit = $('#f-exit').valueAsNumber;
       const sideEl = $('input[name=f-side]:checked');
       if (!(lots > 0) || !Number.isFinite(entry) || !Number.isFinite(exit) || !sideEl) {
-        toast('Fill in Lots, Entry and Exit first'); break;
+        $('#f-more').open = true; toast('Fill in Lots, Entry and Exit first'); break;
       }
       const crypto = $('#f-crypto').checked, sign = sideEl.value === 'long' ? 1 : -1, pair = $('#f-pair').value.toUpperCase().replace(/[^A-Z]/g, '');
       const pp = $('#f-pp').valueAsNumber, ppx = $('#f-ppx').valueAsNumber, fr = pp > 0 && pp < 100 && Number.isFinite(ppx) ? pp / 100 : 0;
@@ -2448,8 +2518,8 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   const tab = e.target.closest && e.target.closest('[role=tab]');
   if (tab && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-    const tabs = $$('[role=tab]'), i = tabs.indexOf(tab), n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
-    n.focus(); setTab(n.dataset.tab); e.preventDefault(); return;
+    const tabs = $$('[role=tab]', tab.parentElement), i = tabs.indexOf(tab), n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    n.focus(); if (n.dataset.ttab) setTradeTab(n.dataset.ttab); else setTab(n.dataset.tab); e.preventDefault(); return;
   }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('tr.click')) { e.preventDefault(); e.target.click(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && $('#dlg-trade').open) { e.preventDefault(); saveTrade(); return; }
@@ -2475,6 +2545,18 @@ $('#t-per').addEventListener('change', e => { state.ui.per = +e.target.value; st
 $('#f-trade').addEventListener('submit', e => { e.preventDefault(); saveTrade(); });
 $('#f-settings').addEventListener('submit', e => { e.preventDefault(); saveSettings(); });
 $('#f-date').addEventListener('change', updateAcctPlaceholder);
+['input', 'change'].forEach(ev => $('#f-date').addEventListener(ev, autoReplayMonth));
+$('#f-trade').addEventListener('change', e => {
+  if (e.target.id === 'f-mode' || e.target.id === 'j-taken') syncModalExtras();
+  if (e.target.id === 'j-replayMonth' && !e.target.value.trim()) { state.ui.rmAuto = true; autoReplayMonth(); }
+});
+$('#f-trade').addEventListener('input', e => {
+  const id = e.target.id, L = state.ui.ssLegacy || (state.ui.ssLegacy = {});
+  if (id === 'j-ssBF') L.b = false; else if (id === 'j-ssAF') L.a = false;
+  else if (id === 'j-replayMonth') state.ui.rmAuto = !e.target.value.trim();
+  else return;
+  syncModalExtras();
+});
 $('#file-in').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; importFile(f); });
 $('#v-calc').addEventListener('input', updateCalc);
 $('#v-calc').addEventListener('change', () => setTimeout(() => { syncCalcLabels(); updateCalc(); }, 0));
@@ -2545,20 +2627,52 @@ const jcells = get => Object.fromEntries(Object.keys(JT).map(k => [k, JNUM.inclu
 const jcsv = t => Object.keys(JT).map(k => { const v = t[k] == null ? '' : String(t[k]); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; });
 const dash = '<span class="faint">—</span>';
 const jtd = t => `<td>${t.taken === 'N' ? '<span class="badge b-warn">SKIPPED</span>' : '<span class="badge b-yes">TAKEN</span>'}</td><td>${esc(t.setup) || dash}</td><td>${esc(t.grade) || dash}</td><td class="r ${sgnCls(t.aR)}">${isNum(t.aR) ? fmtNum(t.aR) + 'R' : '—'}</td><td>${t.rule && t.rule !== 'none' ? esc(t.rule) : dash}</td><td>${esc(t.replayMonth) || dash}</td>`;
-$('#f-j').innerHTML = '<div class="hint" style="grid-column:1/-1">Grade A/B/C before you see the result. Taken = N logs a skipped setup (P&amp;L optional, kept out of money stats). Actual R is worked out from Entry, Stop and Exit unless you type an override.</div>' +
-  Object.keys(JT).map(k => {
-    const id = 'j-' + k; let c;
-    if (JOPT[k]) c = `<select class="sel" id="${id}">${(k === 'taken' ? [] : ['']).concat(JOPT[k]).map(o => `<option value="${o}">${o || '—'}</option>`).join('')}</select>`;
-    else if (JNUM.includes(k)) c = `<input class="inp" type="number" step="any" id="${id}" inputmode="decimal">`;
-    else c = `<input class="inp" id="${id}" ${k === 'practiced' ? 'type="date"' : 'maxlength="80"'} ${k === 'replayMonth' ? 'placeholder="2022-03 (blank = from Date)"' : ''}>`;
-    return `<div><label class="lbl" for="${id}">${JT[k]}</label>${c}</div>`;
-  }).join('');
+const JLBL = { replayMonth: 'Replay month (auto from date closed)', practiced: 'Practiced on', taken: 'Taken (N = skipped setup)', actualR: 'Actual R (override)', ssBF: 'Screenshot before: file name or link', ssAF: 'Screenshot after: file name or link' };
+function jfield(k) {
+  const id = 'j-' + k; let c, extra = '';
+  if (JOPT[k]) c = `<select class="sel" id="${id}">${(k === 'taken' ? [] : ['']).concat(JOPT[k]).map(o => `<option value="${o}">${o || '—'}</option>`).join('')}</select>`;
+  else if (JNUM.includes(k)) c = `<input class="inp" type="number" step="any" id="${id}" inputmode="decimal">`;
+  else c = `<input class="inp" id="${id}" autocomplete="off" ${k === 'practiced' ? 'type="date"' : k === 'replayMonth' ? 'maxlength="7" placeholder="YYYY-MM"' : 'maxlength="80"'} ${k === 'ssBF' || k === 'ssAF' ? 'placeholder="e.g. EURUSD-entry.png or https://…"' : ''}>`;
+  if (k === 'replayMonth') extra = '<div class="hint" id="rm-hint"></div>';
+  else if (k === 'ssBF' || k === 'ssAF') extra = `<div class="hint" id="ss-${k}-hint"></div>`;
+  else if (k === 'actualR') extra = '<div class="hint">Blank = worked out from Entry, Stop and Exit.</div>';
+  else if (k === 'practiced') extra = '<div class="hint">Backtests only. Used by the Weekly tab.</div>';
+  return `<div><label class="lbl" for="${id}">${JLBL[k] || JT[k]}</label>${c}${extra}</div>`;
+}
+$$('[data-jf]').forEach(sl => { sl.outerHTML = jfield(sl.dataset.jf); });
+
+/* ---- Add-trade modal behaviour: tabs, backtest-only fields, derived screenshot flags ---- */
+const TRADE_TABS = ['core', 'setup', 'review'];
+function setTradeTab(t) {
+  TRADE_TABS.forEach(k => {
+    $('#tp-' + k).hidden = k !== t;
+    const b = $('#tt-' + k); b.setAttribute('aria-selected', String(k === t)); b.tabIndex = k === t ? 0 : -1;
+  });
+}
+const PNL_HINT = 'Type it in yourself, or fill in Lots, Entry and Exit below and tap Auto.';
+function syncModalExtras() {
+  $('#f-bt').hidden = $('#f-mode').value !== 'backtest';
+  const L = state.ui.ssLegacy || {};
+  [['ssBF', 'b'], ['ssAF', 'a']].forEach(([k, f]) => {
+    const has = !!$('#j-' + k).value.trim();
+    $('#ss-' + k + '-hint').innerHTML = has ? 'Counts as <b>screenshot taken</b>.'
+      : L[f] ? `Marked as taken earlier, but no file name was saved. <button type="button" class="btn btn-sm" data-action="ss-clear" data-k="${f}">Clear mark</button>`
+      : 'Leave blank if you took none. Presence is detected from this field.';
+  });
+  $('#rm-hint').textContent = state.ui.rmAuto ? 'Filled from Date closed. Edit to override.' : 'Manual override. Clear the field to go back to auto.';
+  $('#f-pnl-hint').textContent = $('#j-taken').value === 'N' ? 'Skipped setup: P&L is optional and stays out of money stats.' : PNL_HINT;
+}
+function autoReplayMonth() {
+  const d = $('#f-date').value;
+  if (state.ui.rmAuto && isIso(d)) $('#j-replayMonth').value = d.slice(0, 7);
+  syncModalExtras();
+}
 function jtf(v) { const s = $('#f-tf'); if (v && ![...s.options].some(o => o.value === v)) s.add(new Option(v, v)); s.value = v || ''; }
 function jfill(p) { Object.keys(JT).forEach(k => { let v = p[k]; if (k === 'practiced' && !v) v = todayISO(); if (k === 'taken' && !v) v = 'Y'; $('#j-' + k).value = v == null ? '' : v; }); }
 function jread() {
   const o = {};
   Object.keys(JT).forEach(k => { const v = $('#j-' + k).value; o[k] = JNUM.includes(k) ? (v === '' ? null : +v) : v; });
-  const d = $('#f-date').value; if (!o.replayMonth && isIso(d)) o.replayMonth = d.slice(0, 7);
+  const d = $('#f-date').value; if (!/^\d{4}-\d{2}$/.test(String(o.replayMonth || '').trim()) && isIso(d)) o.replayMonth = d.slice(0, 7);
   return o;
 }
 /* weekly notes cloud */
