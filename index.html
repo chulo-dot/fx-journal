@@ -477,7 +477,7 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
       <section class="view fixed" id="v-trades" role="tabpanel" aria-labelledby="tab-trades" hidden>
         <div class="tr-tools">
           <label class="sr" for="t-q">Search trades</label>
-          <input class="inp search" type="search" id="t-q" placeholder="Search pair, strategy, notes…  ( / )" autocomplete="off">
+          <input class="inp search" type="search" id="t-q" placeholder="Search pair, setup, notes…  ( / )" autocomplete="off">
           <label class="sr" for="t-asset">Filter by market</label>
           <label class="sr" for="t-mode">Filter by test type</label>
           <select class="sel" id="t-mode"><option value="">All test types</option><option value="backtest">Backtest</option><option value="forward">Forward test</option><option value="live">Live</option></select>
@@ -485,13 +485,14 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
             <option value="">Forex &amp; crypto</option><option value="forex">Forex</option><option value="crypto">Crypto</option>
           </select>
           <label class="sr" for="t-pair">Filter by pair</label><select class="sel" id="t-pair"></select>
-          <label class="sr" for="t-tag">Filter by strategy</label><select class="sel" id="t-tag"></select>
+          <label class="sr" for="t-setup">Filter by setup</label><select class="sel" id="t-setup"></select>
           <label class="sr" for="t-out">Filter by outcome</label>
           <select class="sel" id="t-out">
             <option value="">All outcomes</option><option value="win">Wins</option><option value="loss">Losses</option><option value="be">Break-even</option>
           </select>
           <button class="btn btn-sm" data-action="clear-tfilters"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg> Clear</button>
         </div>
+        <div id="t-sess"></div>
         <div class="card table-card">
           <div class="meta">
             <span id="t-count">No trades</span>
@@ -550,8 +551,8 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
 <datalist id="dl-majors"><option value="EURUSD"><option value="GBPUSD"><option value="USDJPY"><option value="USDCHF"><option value="USDCAD"><option value="AUDUSD"><option value="NZDUSD"><option value="EURGBP"><option value="EURJPY"><option value="GBPJPY"></datalist>
 <datalist id="dl-crypto"><option value="BTCUSDT"><option value="ETHUSDT"><option value="SOLUSDT"><option value="BNBUSDT"><option value="XRPUSDT"><option value="ADAUSDT"><option value="DOGEUSDT"></datalist>
 <datalist id="dl-pairs"></datalist>
-<datalist id="dl-tf"><option value="1min"><option value="5min"><option value="15min"><option value="30min"><option value="45min"><option value="1H"><option value="4H"><option value="1D"></datalist>
-<datalist id="dl-tags"></datalist>
+<datalist id="dl-tf"><option value="1min"><option value="5min"><option value="15min"><option value="30min"><option value="45min"><option value="1H"><option value="4H"><option value="Daily"><option value="Weekly"></datalist>
+<datalist id="dl-setup"></datalist><datalist id="dl-rule"></datalist><datalist id="dl-mistake"></datalist>
 <input type="file" id="file-in" accept=".csv,text/csv,text/plain" hidden>
 
 <!-- add / edit trade -->
@@ -590,7 +591,7 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
           </div>
           <div>
             <label class="lbl" for="f-tf">Time frame traded</label>
-            <select class="sel" id="f-tf"><option value="">—</option><option>1min</option><option>3min</option><option>5min</option><option>15min</option><option>30min</option><option>1H</option><option>4H</option></select>
+            <input class="inp" id="f-tf" list="dl-tf" placeholder="e.g. 2min, 4H, Daily" autocomplete="off" maxlength="20">
           </div>
           <div class="full" id="f-bt">
             <div class="fields">
@@ -643,19 +644,18 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
           <h4 class="sec-h full">Setup</h4>
           <span data-jf="setup"></span>
           <span data-jf="taken"></span>
-          <span data-jf="zone"></span>
           <span data-jf="cond"></span>
           <span data-jf="news"></span>
           <span data-jf="grade"></span>
           <span data-jf="checklist"></span>
-          <div>
-            <label class="lbl" for="f-tag">Strategy</label>
-            <input class="inp" id="f-tag" list="dl-tags" placeholder="Breakout, pullback…" autocomplete="off" maxlength="40">
-          </div>
           <h4 class="sec-h full">Confluence</h4>
-          <div class="full"><label class="lbl" for="f-frvp">Fixed range volume profile: where was your entry?</label><select class="sel" id="f-frvp"><option value="">Not tagged</option><option value="aboveVAH">Above value area (VAH)</option><option value="atVAH">At VAH</option><option value="abovePOC">Inside value, above POC</option><option value="atPOC">At POC</option><option value="belowPOC">Inside value, below POC</option><option value="atVAL">At VAL</option><option value="belowVAL">Below value area (VAL)</option><option value="atHVN">At high-volume node</option><option value="atLVN">At low-volume node / gap</option></select></div>
-          <div><label class="lbl" for="f-vp">Volume profile confirmation</label><input class="inp" type="number" step="any" id="f-vp" inputmode="decimal" placeholder="Your own scale"></div>
-          <div><label class="lbl" for="f-htf">Higher time frame bias at entry</label><select class="sel" id="f-htf"><option value="">Not tagged</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="neutral">Neutral</option></select></div>
+          <div><label class="lbl" for="f-vp">Volume profile confirmation</label><input class="inp" id="f-vp" placeholder="Text or number" autocomplete="off" maxlength="60"></div>
+          <div class="full"><span class="lbl">Higher time frame bias at entry</span>
+              <div class="row" style="gap:6px;margin-bottom:6px"><input class="inp" id="f-htf-tf1" list="dl-tf" placeholder="Time frame, e.g. Daily" aria-label="Higher time frame 1" autocomplete="off" maxlength="12" style="flex:1"><select class="sel" id="f-htf-b1" aria-label="Bias 1" style="flex:1"><option value="">—</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="neutral">Neutral</option></select></div>
+              <div class="row" style="gap:6px;margin-bottom:6px"><input class="inp" id="f-htf-tf2" list="dl-tf" placeholder="Time frame, e.g. 4H" aria-label="Higher time frame 2" autocomplete="off" maxlength="12" style="flex:1"><select class="sel" id="f-htf-b2" aria-label="Bias 2" style="flex:1"><option value="">—</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="neutral">Neutral</option></select></div>
+              <div class="row" style="gap:6px;margin-bottom:6px"><input class="inp" id="f-htf-tf3" list="dl-tf" placeholder="Time frame, e.g. 1H" aria-label="Higher time frame 3" autocomplete="off" maxlength="12" style="flex:1"><select class="sel" id="f-htf-b3" aria-label="Bias 3" style="flex:1"><option value="">—</option><option value="bullish">Bullish</option><option value="bearish">Bearish</option><option value="neutral">Neutral</option></select></div>
+              <div class="err" id="e-htf" hidden></div>
+          </div>
           <div><label class="lbl" for="f-expect">Was my direction read right?</label><select class="sel" id="f-expect"><option value="">Not reviewed</option><option value="correct">Correct</option><option value="incorrect">Incorrect</option></select></div>
         </div>
       </div>
@@ -664,7 +664,7 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
       <div class="tpanel" id="tp-review" role="tabpanel" aria-labelledby="tt-review" hidden>
         <div class="fields">
           <h4 class="sec-h full" style="margin-top:0">Management</h4>
-          <div><label class="lbl" for="f-time">Entry time (chart time, read as UTC)</label><input class="inp" type="time" id="f-time"></div>
+          <div><label class="lbl" for="f-time">Entry time (Amsterdam, 24-hour)</label><input class="inp" id="f-time" inputmode="numeric" placeholder="17:12" autocomplete="off" maxlength="5"><div class="hint" id="f-sess"></div><div class="err" id="e-time" hidden></div></div>
           <div><label class="lbl" for="f-be">Stop moved to breakeven?</label><select class="sel" id="f-be"><option value="0">No</option><option value="1">Yes</option></select></div>
           <div><label class="lbl" for="f-pp">Partial taken (% of position)</label><input class="inp" type="number" step="any" min="0" max="99" id="f-pp" inputmode="decimal" placeholder="e.g. 50"></div>
           <div><label class="lbl" for="f-ppx">Partial exit price</label><input class="inp" type="number" step="any" min="0" id="f-ppx" inputmode="decimal" placeholder="Price where the partial closed"></div>
@@ -763,7 +763,7 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
       <li><b>Sharpe</b> = average daily return ÷ its standard deviation × vperiods per year (change in Settings).</li>
     </ul>
     <h3>Import format</h3>
-    <p>CSV with a header row containing <code>Date</code>, <code>Side</code> (Long or Short) and <code>PnL</code>. Optional: <code>Account Size</code>, <code>Pair</code>, <code>Asset Type</code> (Forex or Crypto), <code>Time Frame</code>, <code>Lots</code>, <code>Entry</code>, <code>Exit</code>, <code>Stop</code>, <code>Risk</code>, <code>Screenshot Before</code>, <code>Screenshot After</code>, <code>Strategy</code>, <code>Notes</code>. Dates read as YYYY-MM-DD, M/D/YYYY or D.M.YYYY. Semicolon files with decimal commas work too.</p>
+    <p>CSV with a header row containing <code>Date</code>, <code>Side</code> (Long or Short) and <code>PnL</code>. Optional: <code>Account Size</code>, <code>Pair</code>, <code>Asset Type</code> (Forex or Crypto), <code>Time Frame</code>, <code>Lots</code>, <code>Entry</code>, <code>Exit</code>, <code>Stop</code>, <code>Risk</code>, <code>Screenshot Before</code>, <code>Screenshot After</code>, <code>Setup</code>, <code>Notes</code>, <code>Entry Time (Amsterdam)</code>. Dates read as YYYY-MM-DD, M/D/YYYY or D.M.YYYY. Semicolon files with decimal commas work too.</p>
   </div>
   <div class="dlg-f"><button type="button" class="btn btn-blue" data-action="close-dlg">Got it</button></div>
 </dialog>
@@ -954,7 +954,7 @@ function sharpe(series, periodsPerYear = 252, rf = 0, activeOnly = false) {
   return { mean: m, std: sd, sharpe: ((m - rfp) / sd) * Math.sqrt(periodsPerYear), n };
 }
 
-/* ---------- group-by (weekday, pair, strategy) ---------- */
+/* ---------- group-by (weekday, pair, setup) ---------- */
 function groupStats(list, keyFn) {
   const g = new Map();
   for (const t of list) {
@@ -1121,10 +1121,10 @@ const ALIASES = {
   risk: ['risk', 'riskamount'],
   screenshotBefore: ['screenshotbefore', 'ssbefore', 'beforescreenshot'],
   screenshotAfter: ['screenshotafter', 'ssafter', 'afterscreenshot'],
-  tag: ['strategy', 'tag', 'setup', 'tags'],
+  tag: ['strategy', 'tag', 'tags'],
   notes: ['notes', 'note', 'comment', 'comments'],
   mode: ['testtype', 'mode'], be: ['breakevenstop', 'breakeven', 'be'], partialPct: ['partial', 'partialpct'], partialPx: ['partialprice'],
-  frvp: ['frvp'], expect: ['directionread', 'expectation'], vp: ['vpconfirmation', 'vp'], htf: ['htfbias', 'htf'], time: ['entrytime', 'time'],
+  expect: ['directionread', 'expectation'], vp: ['vpconfirmation', 'vp'], htf: ['htfbias', 'htf'], time: ['entrytime', 'time'], timeAms: ['entrytimeamsterdam'],
 };
 const parseBoolLoose = v => /^(y|yes|true|1)$/i.test(String(v ?? '').trim());
 const unformula = s => (/^'[=+\-@]/.test(s) ? s.slice(1) : s);
@@ -1169,8 +1169,8 @@ function importRows(rows, delim) {
       tag: unformula(String(get('tag')).trim()),
       notes: unformula(String(get('notes')).trim()),
       mode: String(get('mode')).trim().toLowerCase(), be: parseBoolLoose(get('be')), partialPct: opt('partialPct'), partialPx: opt('partialPx'),
-      frvp: Object.keys(FRVP_LBL).find(k => k.toLowerCase() === String(get('frvp')).trim().toLowerCase() || FRVP_LBL[k].toLowerCase() === String(get('frvp')).trim().toLowerCase()) || '',
-      expect: String(get('expect')).trim().toLowerCase(), vp: opt('vp'), htf: String(get('htf')).trim().toLowerCase(), time: String(get('time')).trim(),
+      expect: String(get('expect')).trim().toLowerCase(), vp: unformula(String(get('vp')).trim()), htf: String(get('htf')).trim().split(/[|;\u00B7]/).map(p => (p.includes(':') ? p : ':' + p)).join('|'),
+      time: String(get('timeAms') || get('time')).trim(), tz: String(get('timeAms')).trim() ? 'A' : '',
     });
   }
   return out;
@@ -1182,7 +1182,7 @@ function buildCSV(list) {
     if (text && /^[=+\-@]/.test(s)) s = "'" + s;
     return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   };
-  const head = ['Trade No', 'Date', 'Account Size', 'Side', 'PnL', '% Return', 'Pair', 'Asset Type', 'Time Frame', 'Lots', 'Entry', 'Exit', 'Stop', 'Risk', 'R Multiple', 'Screenshot Before', 'Screenshot After', 'Strategy', 'Notes', 'Test Type', 'Breakeven Stop', 'Partial %', 'Partial Price', 'FRVP', 'Direction Read', 'VP Confirmation', 'HTF Bias', 'Entry Time', ...Object.values(JT)];
+  const head = ['Trade No', 'Date', 'Account Size', 'Side', 'PnL', '% Return', 'Pair', 'Asset Type', 'Time Frame', 'Lots', 'Entry', 'Exit', 'Stop', 'Risk', 'R Multiple', 'Screenshot Before', 'Screenshot After', 'Notes', 'Test Type', 'Breakeven Stop', 'Partial %', 'Partial Price', 'Direction Read', 'VP Confirmation', 'HTF Bias', 'Entry Time (Amsterdam)', ...Object.values(JT)];
   const lines = [head.join(',')];
   for (const t of list) {
     lines.push([
@@ -1191,9 +1191,9 @@ function buildCSV(list) {
       cell(t.pair, true), t.assetType === 'crypto' ? 'Crypto' : 'Forex', cell(t.timeframe, true),
       t.lots ?? '', t.entry ?? '', t.exit ?? '', t.stop ?? '', t.risk ?? '', isNum(t.rMult) ? +t.rMult.toFixed(6) : '',
       t.screenshotBefore ? 'Yes' : 'No', t.screenshotAfter ? 'Yes' : 'No',
-      cell(t.tag, true), cell(t.notes, true),
-      MODE_LBL[t.mode], t.be ? 'Yes' : 'No', t.partialPct ?? '', t.partialPx ?? '', cell(FRVP_LBL[t.frvp] || '', true),
-      t.expect ? (t.expect === 'correct' ? 'Correct' : 'Incorrect') : '', t.vp ?? '', t.htf ? t.htf[0].toUpperCase() + t.htf.slice(1) : '', t.time || '', ...jcsv(t),
+      cell(t.notes, true),
+      MODE_LBL[t.mode], t.be ? 'Yes' : 'No', t.partialPct ?? '', t.partialPx ?? '',
+      t.expect ? (t.expect === 'correct' ? 'Correct' : 'Incorrect') : '', cell(t.vp, true), cell(htfText(t.htf).replace(/ \u00B7 /g, '; '), true), t.time || '', ...jcsv(t),
     ].join(','));
   }
   return lines.join('\r\n');
@@ -1208,16 +1208,16 @@ function heatSteps(values) {
 
 /* Account sizes are the workbook's own typed values (spec §8.1) so the demo reproduces the spec's numbers. */
 const SAMPLE_TRADES = [
-  { accountSize: 2000, date: '2024-01-01', side: 'long',  pnl: 30,    pair: 'USDCAD', assetType: 'forex', timeframe: '15min', risk: 20, screenshotBefore: true, screenshotAfter: true, tag: 'Breakout', notes: 'Clean break of the Asian range; held to the first target.' },
-  { accountSize: 2030, date: '2024-01-02', side: 'short', pnl: -20,   pair: 'EURUSD', assetType: 'forex', timeframe: '30min', risk: 20, screenshotBefore: true, screenshotAfter: false, tag: 'Pullback', notes: 'Entered early, stopped out before the retest.' },
-  { accountSize: 2010, date: '2024-01-03', side: 'long',  pnl: 45.5,  pair: 'GBPUSD', assetType: 'forex', timeframe: '1H', risk: 20, screenshotBefore: true, screenshotAfter: true, tag: 'Breakout', notes: '' },
-  { accountSize: 2055.5, date: '2024-01-05', side: 'short', pnl: 12,    pair: 'USDJPY', assetType: 'forex', timeframe: '45min', risk: 20, screenshotBefore: false, screenshotAfter: true, tag: 'Reversal', notes: 'Same day as the GBPUSD long below.' },
-  { accountSize: 2067.5, date: '2024-01-05', side: 'long',  pnl: -40,   pair: 'GBPUSD', assetType: 'forex', timeframe: '15min', risk: 20, screenshotBefore: false, screenshotAfter: false, tag: 'Pullback', notes: 'Ignored the news calendar. Avoid trading into NFP.' },
-  { accountSize: 2027.5, date: '2024-01-08', side: 'long',  pnl: -15,   pair: 'USDCAD', assetType: 'forex', timeframe: '1H', risk: 20, screenshotBefore: true, screenshotAfter: true, tag: 'Breakout', notes: '' },
-  { accountSize: 2012.5, date: '2024-01-09', side: 'short', pnl: 25,    pair: 'EURUSD', assetType: 'forex', timeframe: '30min', risk: 20, screenshotBefore: true, screenshotAfter: true, tag: 'Reversal', notes: 'Scaled out at resistance.' },
-  { accountSize: 2012.5, date: '2024-01-09', side: 'short', pnl: -25,   pair: 'EURUSD', assetType: 'forex', timeframe: '30min', risk: 20, screenshotBefore: true, screenshotAfter: false, tag: 'Reversal', notes: 'Re-entered too soon and gave it all back.' },
-  { accountSize: 2012.5, date: '2024-01-11', side: 'long',  pnl: 0,     pair: 'BTCUSDT', assetType: 'crypto', timeframe: '4H', risk: 20, screenshotBefore: true, screenshotAfter: true, tag: 'Pullback', notes: 'Moved stop to break-even and got tagged.' },
-  { accountSize: 2012.5, date: '2024-01-12', side: 'long',  pnl: 60,    pair: 'ETHUSDT', assetType: 'crypto', timeframe: '4H', risk: 20, screenshotBefore: true, screenshotAfter: true, tag: 'Breakout', notes: 'Best trade of the week: waited for the retest.' },
+  { accountSize: 2000, date: '2024-01-01', side: 'long',  pnl: 30,    pair: 'USDCAD', assetType: 'forex', timeframe: '15min', risk: 20, screenshotBefore: true, screenshotAfter: true, setup: 'Breakout', notes: 'Clean break of the Asian range; held to the first target.' },
+  { accountSize: 2030, date: '2024-01-02', side: 'short', pnl: -20,   pair: 'EURUSD', assetType: 'forex', timeframe: '30min', risk: 20, screenshotBefore: true, screenshotAfter: false, setup: 'Pullback', notes: 'Entered early, stopped out before the retest.' },
+  { accountSize: 2010, date: '2024-01-03', side: 'long',  pnl: 45.5,  pair: 'GBPUSD', assetType: 'forex', timeframe: '1H', risk: 20, screenshotBefore: true, screenshotAfter: true, setup: 'Breakout', notes: '' },
+  { accountSize: 2055.5, date: '2024-01-05', side: 'short', pnl: 12,    pair: 'USDJPY', assetType: 'forex', timeframe: '45min', risk: 20, screenshotBefore: false, screenshotAfter: true, setup: 'Reversal', notes: 'Same day as the GBPUSD long below.' },
+  { accountSize: 2067.5, date: '2024-01-05', side: 'long',  pnl: -40,   pair: 'GBPUSD', assetType: 'forex', timeframe: '15min', risk: 20, screenshotBefore: false, screenshotAfter: false, setup: 'Pullback', notes: 'Ignored the news calendar. Avoid trading into NFP.' },
+  { accountSize: 2027.5, date: '2024-01-08', side: 'long',  pnl: -15,   pair: 'USDCAD', assetType: 'forex', timeframe: '1H', risk: 20, screenshotBefore: true, screenshotAfter: true, setup: 'Breakout', notes: '' },
+  { accountSize: 2012.5, date: '2024-01-09', side: 'short', pnl: 25,    pair: 'EURUSD', assetType: 'forex', timeframe: '30min', risk: 20, screenshotBefore: true, screenshotAfter: true, setup: 'Reversal', notes: 'Scaled out at resistance.' },
+  { accountSize: 2012.5, date: '2024-01-09', side: 'short', pnl: -25,   pair: 'EURUSD', assetType: 'forex', timeframe: '30min', risk: 20, screenshotBefore: true, screenshotAfter: false, setup: 'Reversal', notes: 'Re-entered too soon and gave it all back.' },
+  { accountSize: 2012.5, date: '2024-01-11', side: 'long',  pnl: 0,     pair: 'BTCUSDT', assetType: 'crypto', timeframe: '4H', risk: 20, screenshotBefore: true, screenshotAfter: true, setup: 'Pullback', notes: 'Moved stop to break-even and got tagged.' },
+  { accountSize: 2012.5, date: '2024-01-12', side: 'long',  pnl: 60,    pair: 'ETHUSDT', assetType: 'crypto', timeframe: '4H', risk: 20, screenshotBefore: true, screenshotAfter: true, setup: 'Breakout', notes: 'Best trade of the week: waited for the retest.' },
 ];
 
 
@@ -1238,9 +1238,9 @@ const state = {
   trades: [], seq: 0,
   settings: Object.assign({}, DEFAULT_SETTINGS),
   ui: {
-    tab: 'dash', scope: 'all', from: '', to: '', preset: 'all', curve: 'arith',
+    tab: 'dash', scope: 'all', from: '', to: '', preset: 'all',
     vis: { long: true, short: true, total: true },
-    tq: '', tasset: '', tpair: '', ttag: '', tout: '', tday: '', sort: { key: 'date', dir: -1 }, page: 1, per: 50,
+    tq: '', tasset: '', tpair: '', tsetup: '', tout: '', tday: '', sort: { key: 'date', dir: -1 }, page: 1, per: 50,
     pairMetric: 'pnl', editing: null, calcReady: false,
   },
 };
@@ -1288,19 +1288,50 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 /* ---------- persistence ---------- */
 const numOrNull = v => (isNum(v) ? v : null);
 const MODE_LBL = { backtest: 'BACKTEST', forward: 'FORWARD', live: 'LIVE' }, MODE_CLS = { backtest: 'b-bt', forward: 'b-fw', live: 'b-lv' };
-const FRVP_LBL = {"aboveVAH": "Above value area (VAH)", "atVAH": "At VAH", "abovePOC": "Inside value, above POC", "atPOC": "At POC", "belowPOC": "Inside value, below POC", "atVAL": "At VAL", "belowVAL": "Below value area (VAL)", "atHVN": "At high-volume node", "atLVN": "At low-volume node / gap"};
+/* ---------- entry time (Amsterdam, 24h) and trading session ---------- */
+function amsOffset(iso) { // hours Amsterdam is ahead of UTC on that date (1 winter, 2 summer)
+  const h = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Amsterdam', hour: '2-digit', hourCycle: 'h23' }).format(new Date(iso + 'T12:00:00Z'));
+  return +h - 12;
+}
+function normTime(v) {
+  const m = String(v || '').trim().match(/^(\d{1,2})[:.h]?(\d{2})$/);
+  return m && +m[1] < 24 && +m[2] < 60 ? m[1].padStart(2, '0') + ':' + m[2] : '';
+}
+const shiftTime = (time, hours) => String((+time.slice(0, 2) + hours + 24) % 24).padStart(2, '0') + time.slice(2);
+function sessionOf(date, time) { // session hours are UTC
+  if (!time || !isIso(date)) return '';
+  const h = +shiftTime(time, -amsOffset(date)).slice(0, 2);
+  return h < 8 ? 'Asia' : h < 13 ? 'London' : h < 21 ? 'New York' : 'Late';
+}
+const SESSIONS = ['Asia', 'London', 'New York', 'Late'];
+/* ---------- higher time frame bias, stored as "Daily:bullish|4H:bearish" ---------- */
+function htfRows(v) {
+  return String(v || '').split(/[|;\u00B7]/).map(p => {
+    const i = p.lastIndexOf(':'), bias = p.slice(i + 1).trim().toLowerCase();
+    return { tf: i < 0 ? '' : p.slice(0, i).replace(/:/g, '').trim().slice(0, 12), bias };
+  }).filter(r => ['bullish', 'bearish', 'neutral'].includes(r.bias)).slice(0, 3);
+}
+const htfPack = rows => rows.map(r => r.tf + ':' + r.bias).join('|');
+const htfText = v => htfRows(v).map(r => (r.tf ? r.tf + ': ' : '') + r.bias[0].toUpperCase() + r.bias.slice(1)).join(' \u00B7 ');
+function htfAlign(t) {
+  const d = htfRows(t.htf).filter(r => r.bias !== 'neutral').map(r => (t.side === 'long') === (r.bias === 'bullish'));
+  if (!d.length) return t.htf ? 'Neutral HTF' : 'Not tagged';
+  return d.every(Boolean) ? 'With HTF bias' : d.some(Boolean) ? 'Mixed HTF' : 'Against HTF bias';
+}
+const unesc = v => { try { return decodeURIComponent(v); } catch (e) { return v; } };
+
 function encMeta(t) {
   const p = [t.mode || 'backtest'];
-  if (t.be) p.push('be'); if (t.partialPct) p.push('pp' + t.partialPct); if (isNum(t.partialPx)) p.push('px' + t.partialPx); if (t.frvp) p.push('fr' + t.frvp);
-  if (t.expect) p.push(t.expect === 'correct' ? 'xc' : 'xi'); if (isNum(t.vp)) p.push('vp' + t.vp); if (t.htf) p.push({ bullish: 'hb', bearish: 'hr', neutral: 'hn' }[t.htf]); if (t.time) p.push('tm' + t.time);
+  if (t.be) p.push('be'); if (t.partialPct) p.push('pp' + t.partialPct); if (isNum(t.partialPx)) p.push('px' + t.partialPx);
+  if (t.expect) p.push(t.expect === 'correct' ? 'xc' : 'xi'); if (t.vp) p.push('vp' + encodeURIComponent(t.vp)); if (t.htf) p.push('hf' + encodeURIComponent(t.htf)); if (t.time) p.push('tm' + t.time, 'tza');
   return '[#' + p.join(';') + '] ';
 }
 function decMeta(raw) {
   const s = String(raw || ''), m = s.match(/^\[#([^\]]*)\] ?/), o = { notes: s };
   if (!m) return o;
   o.notes = s.slice(m[0].length);
-  m[1].split(';').forEach((k, i) => { if (i === 0 && MODE_LBL[k]) o.mode = k; else if (k === 'be') o.be = true; else if (k.startsWith('pp')) o.partialPct = +k.slice(2); else if (k.startsWith('px')) o.partialPx = +k.slice(2); else if (k.startsWith('fr')) o.frvp = k.slice(2);
-    else if (k === 'xc') o.expect = 'correct'; else if (k === 'xi') o.expect = 'incorrect'; else if (k.startsWith('vp')) o.vp = +k.slice(2); else if (k === 'hb') o.htf = 'bullish'; else if (k === 'hr') o.htf = 'bearish'; else if (k === 'hn') o.htf = 'neutral'; else if (k.startsWith('tm')) o.time = k.slice(2); });
+  m[1].split(';').forEach((k, i) => { if (i === 0 && MODE_LBL[k]) o.mode = k; else if (k === 'be') o.be = true; else if (k.startsWith('pp')) o.partialPct = +k.slice(2); else if (k.startsWith('px')) o.partialPx = +k.slice(2);
+    else if (k === 'xc') o.expect = 'correct'; else if (k === 'xi') o.expect = 'incorrect'; else if (k.startsWith('vp')) o.vp = unesc(k.slice(2)); else if (k === 'hb') o.htf = ':bullish'; else if (k === 'hr') o.htf = ':bearish'; else if (k === 'hn') o.htf = ':neutral'; else if (k.startsWith('hf')) o.htf = unesc(k.slice(2)); else if (k === 'tza') o.tz = 'A'; else if (k.startsWith('tm')) o.time = k.slice(2); });
   return o;
 }
 function normTrade(t) {
@@ -1308,6 +1339,12 @@ function normTrade(t) {
   /* Screenshot flags stay in the schema/CSV/cloud, but are derived: a file name or link means yes. */
   o.screenshotBefore = o.screenshotBefore || !!o.ssBF;
   o.screenshotAfter = o.screenshotAfter || !!o.ssAF;
+  /* the old Strategy field is now part of Setup */
+  o.setup = o.setup || String(t.tag || '').trim().slice(0, 80);
+  /* times saved before this version were UTC: convert them to Amsterdam once */
+  if (o.time && t.tz !== 'A' && isIso(o.date)) o.time = shiftTime(o.time, amsOffset(o.date));
+  o.tz = o.time ? 'A' : '';
+  o.session = sessionOf(o.date, o.time);
   return o;
 }
 function normTrade0(t) {
@@ -1316,13 +1353,13 @@ function normTrade0(t) {
     accountSize: isNum(t.accountSize) && t.accountSize > 0 ? t.accountSize : null,
     pair: String(t.pair || '').toUpperCase().replace(/[^A-Z0-9/]/g, ''),
     assetType: t.assetType === 'crypto' ? 'crypto' : 'forex', mode: MODE_LBL[t.mode] ? t.mode : 'backtest', be: !!t.be,
-    partialPct: isNum(t.partialPct) && t.partialPct > 0 && t.partialPct < 100 ? t.partialPct : null, partialPx: numOrNull(t.partialPx), frvp: FRVP_LBL[t.frvp] ? t.frvp : '',
-    expect: t.expect === 'correct' || t.expect === 'incorrect' ? t.expect : '', vp: isNum(t.vp) ? t.vp : null,
-    htf: ['bullish', 'bearish', 'neutral'].includes(t.htf) ? t.htf : '', time: /^\d{1,2}:\d{2}$/.test(t.time || '') ? t.time : '',
+    partialPct: isNum(t.partialPct) && t.partialPct > 0 && t.partialPct < 100 ? t.partialPct : null, partialPx: numOrNull(t.partialPx),
+    expect: t.expect === 'correct' || t.expect === 'incorrect' ? t.expect : '', vp: String(t.vp ?? '').trim().slice(0, 60),
+    htf: htfPack(htfRows(t.htf)), time: normTime(t.time),
     timeframe: String(t.timeframe || '').trim().slice(0, 20),
     lots: numOrNull(t.lots), entry: numOrNull(t.entry), exit: numOrNull(t.exit), stop: numOrNull(t.stop), risk: numOrNull(t.risk),
     screenshotBefore: !!t.screenshotBefore, screenshotAfter: !!t.screenshotAfter,
-    tag: String(t.tag || '').trim(), notes: String(t.notes || '').trim(),
+    notes: String(t.notes || '').trim(),
   };
 }
 const validTrade = t => t && isIso(t.date) && (t.side === 'long' || t.side === 'short') && (isNum(t.pnl) || t.taken === 'N');
@@ -1412,7 +1449,7 @@ function tradeToRow(t, uid) {
     account_size: t.accountSize, pair: t.pair, asset_type: t.assetType, timeframe: t.timeframe,
     lots: t.lots, entry: t.entry, exit: t.exit, stop: t.stop, risk: t.risk,
     screenshot_before: t.screenshotBefore, screenshot_after: t.screenshotAfter,
-    tag: t.tag, notes: encMeta(t) + (t.notes || ''), ...jrow(t),
+    tag: null, notes: encMeta(t) + (t.notes || ''), ...jrow(t),
   };
 }
 function rowToTrade(r) {
@@ -1767,7 +1804,6 @@ function renderDash() {
       kpi('Max drawdown', dd.maxDd < 0 ? fmtPct(dd.maxDd) : '0.00%', dd.maxDd < 0 ? `${fmtMoney(dd.peak)} \u2192 ${fmtMoney(dd.trough)}` : 'No drawdown', 'red', dd.maxDd < 0 ? 'neg' : '', 'Biggest fall from a balance peak'),
       kpi('Sharpe ratio', fmtNum(sh.sharpe), `${st.periods}/yr · ${st.sharpeMode === 'active' ? 'active days' : 'all days'}`, 'accent', '', sh.sharpe === null ? 'Needs at least 2 days with varying returns' : 'Average daily return ÷ standard deviation, annualised'),
     ];
-    const curve = state.ui.curve;
     const latest = D.view.slice().reverse().slice(0, 6);
     el.innerHTML = `
       <div class="grid kpis">${cards.join('')}</div>
@@ -1783,13 +1819,6 @@ function renderDash() {
             </div></div></div>
         <div class="card"><div class="card-title">Long vs short</div>${compareTable()}</div>
       </div>
-      <div class="card" style="margin-bottom:10px">
-        <div class="card-title"><span>Cumulative return</span>
-          <span class="ctl"><span class="seg inline" role="group" aria-label="Curve type">
-            <button data-action="curve" data-v="arith" aria-pressed="${curve === 'arith'}">Sum</button>
-            <button data-action="curve" data-v="comp" aria-pressed="${curve === 'comp'}">Compounded</button></span></span></div>
-        <div class="chart" id="ch-eq"></div><div class="legend" id="lg-eq"></div>
-      </div>
       <div class="card">
         <div class="card-title"><span>Latest trades</span><span class="ctl"><button class="btn btn-sm" data-action="goto-trades">Open trades</button></span></div>
         <div style="overflow-x:auto"><table class="tbl compact"><thead><tr>
@@ -1800,24 +1829,7 @@ function renderDash() {
             <td class="r ${sgnCls(t.pnl)}"><b>${fmtMoney(t.pnl, true)}</b></td><td class="r ${sgnCls(t.ret)}">${fmtPct(t.ret, 2, true)}</td></tr>`).join('')}
         </tbody></table></div>
       </div>`;
-    legend($('#lg-eq'), SERIES, drawEquity);
-    drawEquity();
     drawHeat();
-  });
-}
-function drawEquity() {
-  const host = $('#ch-eq');
-  if (!host) return;
-  const comp = state.ui.curve === 'comp';
-  const acc = {
-    long: r => (comp ? r.cpLongs : r.cumLongs),
-    short: r => (comp ? r.cpShorts : r.cumShorts),
-    total: r => (comp ? r.cpTotal : r.cumTotal),
-  };
-  const series = SERIES.map(s => Object.assign({}, s, { visible: state.ui.vis[s.key], get: acc[s.key] }));
-  lineChart(host, {
-    rows: D.ds, series, height: 290, fmtY: pctTick, label: 'Cumulative return by day for long, short and total trades',
-    tip: (r, act) => tipHTML(r.date, act.map(s => ({ color: s.color, label: s.label, text: fmtPct(s.get(r), 2, true) }))),
   });
 }
 function drawHeat() {
@@ -1906,7 +1918,7 @@ function renderAnalytics() {
           ${[['pnl', 'P&amp;L'], ['ret', 'Return'], ['n', 'Trades'], ['win', 'Win rate']].map(([k, l]) => `<button data-action="pair-metric" data-v="${k}" aria-pressed="${state.ui.pairMetric === k}">${l}</button>`).join('')}</span></span></div>
           <div class="rank" id="pairs"></div></div>
       </div>
-      <div class="card"><div class="card-title">By strategy</div>${strategyTable()}</div>`;
+      <div class="card"><div class="card-title">By setup</div>${setupTable()}</div>`;
     legend($('#lg-daily'), SERIES, drawDaily);
     drawDaily();
     drawPairs();
@@ -1939,7 +1951,9 @@ function renderSummary() {
   keepScroll(el, () => {
     const s = summaryStats(D.view);
     const rNote = s.rCount ? `${s.rCount} of ${s.n} trade${s.n === 1 ? '' : 's'} logged a risk amount` : 'Log a risk amount per trade to see R multiples';
+    const start = state.settings.startBalance, gain = (D.balance - start) / start;
     const cards = [
+      kpi('Total account gain', fmtPct(gain, 2, true), `${fmtMoney(D.balance - start, true)} on ${fmtMoney(start)} · all trades`, gain < 0 ? 'red' : 'green', sgnCls(gain)),
       kpi('Total trades', String(s.n), `${state.ui.scope === 'all' ? 'All sides' : state.ui.scope === 'long' ? 'Long only' : 'Short only'}`, 'accent'),
       kpi('Total wins', String(s.wins), 'winning trades', 'green', 'pos'),
       kpi('Total losses', String(s.losses), 'losing trades', 'red', s.losses ? 'neg' : ''),
@@ -1995,24 +2009,24 @@ function drawPairs() {
       <span class="rank-val ${m === 'pnl' || m === 'ret' ? sgnCls(v) : ''}">${fmt(o)}</span></button>`;
   }).join('');
 }
-function strategyTable() {
-  const list = groupStats(D.view, t => t.tag || '').sort((a, b) => b.pnl - a.pnl);
+function setupTable() {
+  const list = groupStats(D.view, t => t.setup || '').sort((a, b) => b.pnl - a.pnl);
   const max = Math.max(1e-9, ...list.map(o => Math.abs(o.pnl)));
   const onlyUntagged = list.length === 1 && list[0].key === '';
-  return (onlyUntagged ? '<div class="note" style="margin-bottom:10px">Add a strategy when you log a trade to compare setups here.</div>' : '') +
-    `<div style="overflow-x:auto"><table class="tbl compact"><thead><tr><th><span class="th">Strategy</span></th><th class="r"><span class="th">Trades</span></th>
+  return (onlyUntagged ? '<div class="note" style="margin-bottom:10px">Add a setup when you log a trade to compare setups here.</div>' : '') +
+    `<div style="overflow-x:auto"><table class="tbl compact"><thead><tr><th><span class="th">Setup</span></th><th class="r"><span class="th">Trades</span></th>
     <th class="r"><span class="th">Win rate</span></th><th class="r"><span class="th">Total P&amp;L</span></th><th class="r"><span class="th">Avg return</span></th><th style="min-width:120px"><span class="th"><span class="sr">Share</span></span></th></tr></thead><tbody>` +
-    list.map(o => `<tr class="click" data-action="drill-tag" data-tag="${esc(o.key || '__none__')}" tabindex="0"><td class="pair">${esc(o.key) || '<span class="faint">Untagged</span>'}</td>
+    list.map(o => `<tr class="click" data-action="drill-setup" data-setup="${esc(o.key || '__none__')}" tabindex="0"><td class="pair">${esc(o.key) || '<span class="faint">Untagged</span>'}</td>
       <td class="r">${o.n}</td><td class="r">${fmtPct(o.winRate, 0)}</td><td class="r ${sgnCls(o.pnl)}"><b>${fmtMoney(o.pnl, true)}</b></td>
       <td class="r ${sgnCls(o.ret)}">${fmtPct(o.n ? o.ret / o.n : null, 2, true)}</td>
       <td><span class="bar"><i class="${o.pnl >= 0 ? 'p' : 'n'}" style="width:${(Math.abs(o.pnl) / max * 100).toFixed(1)}%"></i></span></td></tr>`).join('') + '</tbody></table></div>';
 }
 
 /* ---------- Trades ---------- */
-const COLS = [['date', 'Date'], ['time', 'Time'], ['assetType', 'Market'], ['mode', 'Type'], ['pair', 'Pair'], ['side', 'Side'], ['timeframe', 'TF'],
+const COLS = [['date', 'Date'], ['time', 'Time'], ['session', 'Session'], ['assetType', 'Market'], ['mode', 'Type'], ['pair', 'Pair'], ['side', 'Side'], ['timeframe', 'TF'],
   ['lots', 'Lots', 'r'], ['entry', 'Entry', 'r'], ['exit', 'Exit', 'r'],
-  ['pnl', 'P&L', 'r'], ['equity', 'Account', 'r'], ['ret', 'Acct %', 'r'], ['move', 'Move %', 'r'], ['rMult', 'R', 'r'], ['be', 'BE'], ['partialPct', 'Partial'], ['frvp', 'FRVP'],
-  ['expect', 'Direction read'], ['htf', 'HTF bias'], ['vp', 'VP conf.', 'r'], ['taken', 'Taken'], ['setup', 'Setup'], ['grade', 'Grade'], ['aR', 'Actual R', 'r'], ['rule', 'Rule broken'], ['replayMonth', 'Replay mo.'], ['tag', 'Strategy'], ['notes', 'Notes']];
+  ['pnl', 'P&L', 'r'], ['equity', 'Account', 'r'], ['ret', 'Acct %', 'r'], ['move', 'Move %', 'r'], ['rMult', 'R', 'r'], ['be', 'BE'], ['partialPct', 'Partial'],
+  ['expect', 'Direction read'], ['htf', 'HTF bias'], ['vp', 'VP conf.'], ['taken', 'Taken'], ['setup', 'Setup'], ['grade', 'Grade'], ['aR', 'Actual R', 'r'], ['rule', 'Rule broken'], ['replayMonth', 'Replay mo.'], ['notes', 'Notes']];
 function fillSelect(sel, opts, cur) {
   sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
   sel.value = opts.some(o => o[0] === cur) ? cur : '';
@@ -2021,11 +2035,11 @@ function fillSelect(sel, opts, cur) {
 function filteredTrades() {
   const u = state.ui;
   let list = D.view.concat(D.skipView);
-  if (u.tq) { const q = u.tq.toLowerCase(); list = list.filter(t => [t.date, t.pair, t.tag, t.notes, t.side, t.timeframe, t.mode].join(' ').toLowerCase().includes(q)); }
+  if (u.tq) { const q = u.tq.toLowerCase(); list = list.filter(t => [t.date, t.pair, t.setup, t.session, t.notes, t.side, t.timeframe, t.mode].join(' ').toLowerCase().includes(q)); }
   if (u.tmode) list = list.filter(t => t.mode === u.tmode);
   if (u.tasset) list = list.filter(t => t.assetType === u.tasset);
   if (u.tpair) list = list.filter(t => (u.tpair === '__none__' ? !t.pair : t.pair === u.tpair));
-  if (u.ttag) list = list.filter(t => (u.ttag === '__none__' ? !t.tag : t.tag === u.ttag));
+  if (u.tsetup) list = list.filter(t => (u.tsetup === '__none__' ? !t.setup : t.setup === u.tsetup));
   if (u.tout) list = list.filter(t => (u.tout === 'win' ? t.pnl > 0 : u.tout === 'loss' ? t.pnl < 0 : t.pnl === 0));
   if (u.tday) list = list.filter(t => t.date === u.tday);
   const { key, dir } = u.sort;
@@ -2042,7 +2056,7 @@ function filteredTrades() {
 }
 function tradeRow(t) {
   const ssBadge = v => `<span class="badge ${v ? 'b-yes' : 'b-no'}">${v ? 'YES' : 'NO'}</span>`;
-  return `<tr><td>${t.date}</td><td>${t.time || '<span class="faint">—</span>'}</td>
+  return `<tr><td>${t.date}</td><td>${t.time || '<span class="faint">—</span>'}</td><td>${t.session || '<span class="faint">—</span>'}</td>
     <td><span class="badge ${t.assetType === 'crypto' ? 'b-crypto' : 'b-forex'}">${t.assetType === 'crypto' ? 'CRYPTO' : 'FOREX'}</span></td>
     <td><span class="badge ${MODE_CLS[t.mode]}">${MODE_LBL[t.mode]}</span></td>
     <td class="pair">${esc(t.pair) || '<span class="faint">—</span>'}</td>
@@ -2054,19 +2068,28 @@ function tradeRow(t) {
     <td class="r ${sgnCls(t.ret)}">${fmtPct(t.ret, 2, true)}</td>
     <td class="r ${sgnCls(t.move)}" title="Price move from entry to exit, in your trade direction"><b>${fmtPct(t.move, 2, true)}</b></td>
     <td class="r ${sgnCls(t.rMult)}">${isNum(t.rMult) ? fmtNum(t.rMult) + 'R' : '—'}</td>
-    <td>${t.be ? '<span class="badge b-yes">BE</span>' : '<span class="faint">—</span>'}</td><td class="r">${t.partialPct ? t.partialPct + '%' + (isNum(t.partialPx) ? ' @ ' + fmtPx(t.partialPx) : '') : '<span class="faint">—</span>'}</td><td>${t.frvp ? esc(FRVP_LBL[t.frvp]) : '<span class="faint">—</span>'}</td>
-    <td>${t.expect ? `<span class="${sgnCls(t.expect === 'correct' ? 1 : -1)}">${t.expect === 'correct' ? 'Correct' : 'Incorrect'}</span>` : '<span class="faint">—</span>'}</td><td>${t.htf ? t.htf[0].toUpperCase() + t.htf.slice(1) : '<span class="faint">—</span>'}</td><td class="r">${isNum(t.vp) ? t.vp : '<span class="faint">—</span>'}</td>
-    ${jtd(t)}<td>${esc(t.tag) || '<span class="faint">—</span>'}</td><td class="ellip title="${esc(t.notes)}">${esc(t.notes)}</td>
+    <td>${t.be ? '<span class="badge b-yes">BE</span>' : '<span class="faint">—</span>'}</td><td class="r">${t.partialPct ? t.partialPct + '%' + (isNum(t.partialPx) ? ' @ ' + fmtPx(t.partialPx) : '') : '<span class="faint">—</span>'}</td>
+    <td>${t.expect ? `<span class="${sgnCls(t.expect === 'correct' ? 1 : -1)}">${t.expect === 'correct' ? 'Correct' : 'Incorrect'}</span>` : '<span class="faint">—</span>'}</td><td>${esc(htfText(t.htf)) || '<span class="faint">—</span>'}</td><td>${esc(t.vp) || '<span class="faint">—</span>'}</td>
+    ${jtd(t)}<td class="ellip title="${esc(t.notes)}">${esc(t.notes)}</td>
     <td class="act"><button data-action="edit" data-id="${t.id}" aria-label="Edit trade on ${t.date}">Edit</button><button class="del" data-action="del" data-id="${t.id}" aria-label="Delete trade on ${t.date}">Delete</button></td></tr>`;
+}
+function sessionTable(list) {
+  const L = list.filter(t => t.taken !== 'N' && t.session);
+  if (!L.length) return '<div class="note" style="margin-bottom:10px">Add an entry time to your trades to compare setups by session.</div>';
+  const cell = a => { if (!a.length) return '<td class="r faint">—</td>'; const p = sum(a.map(t => t.pnl || 0)); return `<td class="r">${a.length} · ${fmtPct(a.filter(t => t.pnl > 0).length / a.length, 0)} won<br><b class="${sgnCls(p)}">${fmtMoney(p, true)}</b></td>`; };
+  const names = [...new Set(L.map(t => t.setup || ''))].sort();
+  return `<div class="card" style="margin-bottom:10px"><div class="card-title">Setup by session</div><div style="overflow-x:auto"><table class="tbl compact"><thead><tr><th>Setup</th>${SESSIONS.map(n => `<th class="r">${n}</th>`).join('')}</tr></thead><tbody>` +
+    names.map(n => `<tr><td>${esc(n) || 'No setup'}</td>${SESSIONS.map(x => cell(L.filter(t => (t.setup || '') === n && t.session === x))).join('')}</tr>`).join('') + '</tbody></table></div></div>';
 }
 function renderTrades() {
   const u = state.ui;
   const pairs = [...new Set(D.all.map(t => t.pair).filter(Boolean))].sort();
-  const tags = [...new Set(D.all.map(t => t.tag).filter(Boolean))].sort();
+  const setups = [...new Set(D.all.map(t => t.setup).filter(Boolean))].sort();
   u.tpair = fillSelect($('#t-pair'), [['', 'All pairs'], ...pairs.map(p => [p, p]), ...(D.all.some(t => !t.pair) ? [['__none__', 'No pair']] : [])], u.tpair);
-  u.ttag = fillSelect($('#t-tag'), [['', 'All strategies'], ...tags.map(p => [p, p]), ...(D.all.some(t => !t.tag) ? [['__none__', 'No strategy']] : [])], u.ttag);
+  u.tsetup = fillSelect($('#t-setup'), [['', 'All setups'], ...setups.map(p => [p, p]), ...(D.all.some(t => !t.setup) ? [['__none__', 'No setup']] : [])], u.tsetup);
   $('#t-out').value = u.tout;
   $('#t-asset').value = u.tasset; $('#t-mode').value = u.tmode || '';
+  $('#t-sess').innerHTML = sessionTable(filteredTrades());
   $('#t-head').innerHTML = '<tr>' + COLS.map(([k, l, c]) =>
     `<th class="${c || ''}" aria-sort="${u.sort.key === k ? (u.sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button class="th" data-sort="${k}">${l === 'P&L' ? 'P&amp;L' : l}${u.sort.key === k ? (u.sort.dir > 0 ? ' \u25B2' : ' \u25BC') : ''}</button></th>`).join('') +
     '<th><span class="th"><span class="sr">Actions</span></span></th></tr>';
@@ -2167,16 +2190,14 @@ function renderEdge() {
   const head = `<div class="row" style="margin-bottom:10px"><label class="lbl" for="e-mode" style="margin:0">Show</label><select class="sel" id="e-mode" style="width:auto"><option value="">All test types</option><option value="backtest">Backtest</option><option value="forward">Forward test</option><option value="live">Live</option></select></div>`;
   if (!ts.length) { el.innerHTML = head + '<div class="card"><div class="empty"><h2>No trades to analyse</h2><p>Log trades and tag them Backtest, Forward test or Live to see where your edge is.</p></div></div>'; $('#e-mode').value = em; return; }
   const o = statsFor(ts), DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const vps = ts.map(t => t.vp).filter(isNum).sort((a, b) => a - b), q1 = +(vps[Math.floor(vps.length / 3)] || 0).toFixed(2), q2 = +(vps[Math.floor(vps.length * 2 / 3)] || 0).toFixed(2);
-  const vpB = t => (!isNum(t.vp) ? 'No VP value' : vps.length < 6 ? 'Value entered' : t.vp < q1 ? `Low (below ${q1})` : t.vp < q2 ? `Mid (${q1} to ${q2})` : `High (${q2} and above)`);
   const rev = ts.filter(t => t.expect), rc = rev.filter(t => t.expect === 'correct').length;
-  const dims = [['Test type', t => MODE_LBL[t.mode]], ['Strategy', t => t.tag || 'No strategy'], ['Pair', t => t.pair || 'No pair'], ['Side', t => t.side.toUpperCase()],
-    ['Day of week', t => DAYS[new Date(t.date + 'T00:00:00Z').getUTCDay()]], ['Timeframe', t => t.timeframe || 'None'], ['FRVP location', t => (t.frvp ? FRVP_LBL[t.frvp] : 'Not tagged')], ['Breakeven stop', t => (t.be ? 'Moved to BE' : 'Not moved')], ['Partial take', t => (t.partialPct ? 'Took partial' : 'Full position')],
+  const dims = [['Test type', t => MODE_LBL[t.mode]], ['Setup', t => t.setup || 'No setup'], ['Pair', t => t.pair || 'No pair'], ['Side', t => t.side.toUpperCase()],
+    ['Day of week', t => DAYS[new Date(t.date + 'T00:00:00Z').getUTCDay()]], ['Timeframe', t => t.timeframe || 'None'], ['Breakeven stop', t => (t.be ? 'Moved to BE' : 'Not moved')], ['Partial take', t => (t.partialPct ? 'Took partial' : 'Full position')],
     ['Direction read', t => (t.expect === 'correct' ? 'Correct' : t.expect === 'incorrect' ? 'Incorrect' : 'Not reviewed')],
-    ['HTF alignment', t => (!t.htf ? 'Not tagged' : t.htf === 'neutral' ? 'Neutral HTF' : (t.side === 'long') === (t.htf === 'bullish') ? 'With HTF bias' : 'Against HTF bias')],
-    ['Session (UTC)', t => { if (!t.time) return 'No time'; const h = +t.time.split(':')[0]; return h < 8 ? 'Asia 00-08' : h < 13 ? 'London 08-13' : h < 21 ? 'New York 13-21' : 'Late 21-24'; }],
-    ['Entry hour (UTC)', t => (t.time ? t.time.split(':')[0].padStart(2, '0') + ':00' : 'No time')],
-    ['VP confirmation', vpB]];
+    ['HTF alignment', htfAlign], ['HTF read', t => htfText(t.htf) || 'Not tagged'],
+    ['Session', t => t.session || 'No time'],
+    ['Entry hour (Amsterdam)', t => (t.time ? t.time.slice(0, 2) + ':00' : 'No time')],
+    ['VP confirmation', t => t.vp || 'No VP value']];
   const all = [], tables = dims.map(([name, fn]) => {
     const g = new Map(); ts.forEach(t => { const k = fn(t); (g.get(k) || g.set(k, []).get(k)).push(t); });
     const rows = [...g].map(([k, a]) => ({ k, st: statsFor(a) })).sort((x, y) => y.st.exp - x.st.exp);
@@ -2258,7 +2279,7 @@ function syncChrome() {
   const from = u.from || (D.all[0] ? D.all[0].date : '—'), to = u.to || 'latest';
   $('#scopeNote').textContent = D.all.length ? `${u.scope === 'all' ? 'All sides' : u.scope === 'long' ? 'Long only' : 'Short only'} · ${from} to ${to} · ${D.view.length} trades` : '';
   $('#dl-pairs').innerHTML = [...new Set(D.all.map(t => t.pair).filter(Boolean))].map(p => `<option value="${esc(p)}">`).join('');
-  $('#dl-tags').innerHTML = [...new Set(D.all.map(t => t.tag).filter(Boolean))].map(p => `<option value="${esc(p)}">`).join('');
+  ['setup', 'rule', 'mistake'].forEach(k => { $('#dl-' + k).innerHTML = [...new Set(JSUG[k].concat(state.trades.map(t => t[k])).filter(Boolean))].map(p => `<option value="${esc(p)}">`).join(''); });
 }
 const openMenu = () => { $('#side').classList.add('open'); $('#scrim').classList.add('show'); };
 const closeMenu = () => { $('#side').classList.remove('open'); $('#scrim').classList.remove('show'); };
@@ -2269,7 +2290,7 @@ function setScope(v) {
   renderAll();
 }
 function resetFilters() {
-  Object.assign(state.ui, { scope: 'all', from: '', to: '', preset: 'all', tq: '', tasset: '', tpair: '', ttag: '', tout: '', tday: '', page: 1, vis: { long: true, short: true, total: true } });
+  Object.assign(state.ui, { scope: 'all', from: '', to: '', preset: 'all', tq: '', tasset: '', tpair: '', tsetup: '', tout: '', tday: '', page: 1, vis: { long: true, short: true, total: true } });
   renderAll();
 }
 
@@ -2310,11 +2331,11 @@ function openTrade(id, pre) {
   const crypto = p.assetType === 'crypto';
   $('#f-forex').checked = !crypto; $('#f-crypto').checked = crypto;
   $('#f-pair').value = p.pair || '';
-  jtf(p.timeframe); jfill(p);
+  $('#f-tf').value = p.timeframe || ''; jfill(p);
   $('#f-long').checked = p.side === 'long'; $('#f-short').checked = p.side === 'short';
   setNum('f-pnl', p.pnl); setNum('f-acct', t ? t.accountSize : null);
   setNum('f-lots', p.lots); setNum('f-risk', p.risk); setNum('f-entry', p.entry); setNum('f-exit', p.exit); setNum('f-stop', p.stop);
-  $('#f-tag').value = p.tag || ''; $('#f-mode').value = p.mode || state.ui.lastMode || 'backtest'; $('#f-frvp').value = p.frvp || ''; $('#f-be').value = p.be ? '1' : '0'; setNum('f-pp', p.partialPct); setNum('f-ppx', p.partialPx); $('#f-expect').value = p.expect || ''; $('#f-htf').value = p.htf || ''; setNum('f-vp', p.vp); $('#f-time').value = p.time || ''; $('#f-notes').value = p.notes || '';
+  $('#f-mode').value = p.mode || state.ui.lastMode || 'backtest'; $('#f-be').value = p.be ? '1' : '0'; setNum('f-pp', p.partialPct); setNum('f-ppx', p.partialPx); $('#f-expect').value = p.expect || ''; const hr = htfRows(p.htf); [1, 2, 3].forEach(i => { const r = hr[i - 1] || {}; $('#f-htf-tf' + i).value = r.tf || ''; $('#f-htf-b' + i).value = r.bias || ''; }); $('#f-vp').value = p.vp || ''; $('#f-time').value = p.time || ''; $('#f-notes').value = p.notes || '';
   $('#f-more').open = !!(p.lots || p.risk || p.entry || p.exit || p.stop);
   $$('#f-trade .err').forEach(e => { e.hidden = true; });
   $$('#f-trade .invalid').forEach(e => e.classList.remove('invalid'));
@@ -2325,10 +2346,21 @@ function openTrade(id, pre) {
   state.ui.rmAuto = !p.replayMonth || p.replayMonth === dm;
   if (state.ui.rmAuto) $('#j-replayMonth').value = dm;
   syncModalExtras();
+  syncSession();
   setTradeTab('core');
   $('#dlg-trade').showModal();
   $('#f-date').focus();
 }
+function syncSession() {
+  const time = normTime($('#f-time').value), name = sessionOf($('#f-date').value, time);
+  $('#f-sess').textContent = name ? `Session: ${name}` : 'Type 1712 or 17:12. The session fills in by itself.';
+}
+$('#f-time').addEventListener('input', e => {
+  const el = e.target, d = el.value.replace(/\D/g, '').slice(0, 4);
+  if (el.selectionStart === el.value.length && !(e.inputType || '').startsWith('delete')) el.value = d.length > 2 ? d.slice(0, -2) + ':' + d.slice(-2) : el.value;
+  syncSession();
+});
+$('#f-date').addEventListener('input', syncSession);
 function fieldErr(id, errId, msg) {
   const e = $('#' + errId);
   e.textContent = msg; e.hidden = false;
@@ -2345,6 +2377,11 @@ function saveTrade() {
   if (!Number.isFinite(pnl) && $('#j-taken').value !== 'N') bad('f-pnl', 'e-pnl', 'Enter profit or loss as a number, for example 45.50 or -20.');
   if (Number.isFinite(acct) && acct <= 0) bad('f-acct', 'e-acct', 'Account size must be above 0, or leave it blank.');
   if (first) { setTradeTab('core'); $('#' + first).focus(); return; }
+  const time = $('#f-time').value.trim();
+  if (time && !normTime(time)) { fieldErr('f-time', 'e-time', 'Use 24-hour time, for example 17:12.'); setTradeTab('review'); $('#f-time').focus(); return; }
+  const htf = [1, 2, 3].map(i => ({ tf: $('#f-htf-tf' + i).value.replace(/[:|;\u00B7]/g, '').trim(), bias: $('#f-htf-b' + i).value }));
+  const noBias = htf.findIndex(r => r.tf && !r.bias);
+  if (noBias >= 0) { fieldErr('f-htf-b' + (noBias + 1), 'e-htf', 'Choose a bias for this time frame, or clear it.'); setTradeTab('setup'); $('#f-htf-b' + (noBias + 1)).focus(); return; }
   const opt = id => { const v = $('#' + id).valueAsNumber; return Number.isFinite(v) ? v : null; };
   const marketEl = $('input[name=f-market]:checked');
   const data = normTrade({
@@ -2352,7 +2389,7 @@ function saveTrade() {
     assetType: marketEl && marketEl.value === 'crypto' ? 'crypto' : 'forex', timeframe: $('#f-tf').value,
     lots: opt('f-lots'), risk: opt('f-risk'), entry: opt('f-entry'), exit: opt('f-exit'), stop: opt('f-stop'),
     screenshotBefore: !!(state.ui.ssLegacy && state.ui.ssLegacy.b), screenshotAfter: !!(state.ui.ssLegacy && state.ui.ssLegacy.a),
-    tag: $('#f-tag').value, notes: $('#f-notes').value, mode: $('#f-mode').value, frvp: $('#f-frvp').value, be: $('#f-be').value === '1', partialPct: opt('f-pp'), partialPx: opt('f-ppx'), expect: $('#f-expect').value, htf: $('#f-htf').value, vp: opt('f-vp'), time: $('#f-time').value,
+    notes: $('#f-notes').value, mode: $('#f-mode').value, be: $('#f-be').value === '1', partialPct: opt('f-pp'), partialPx: opt('f-ppx'), expect: $('#f-expect').value, htf: htfPack(htf), vp: $('#f-vp').value, time, tz: 'A',
   });
   state.ui.lastMode = data.mode;
   const id = state.ui.editing;
@@ -2427,7 +2464,7 @@ async function loadSample() {
   state.trades = SAMPLE_TRADES.map((t, i) => normTrade(Object.assign({}, t, { id: uid(), seq: i + 1 })));
   state.seq = state.trades.length;
   state.settings.startBalance = 2000;
-  Object.assign(state.ui, { scope: 'all', from: '', to: '', preset: 'all', tday: '', tpair: '', ttag: '', tout: '', tq: '', vis: { long: true, short: true, total: true } });
+  Object.assign(state.ui, { scope: 'all', from: '', to: '', preset: 'all', tday: '', tpair: '', tsetup: '', tout: '', tq: '', vis: { long: true, short: true, total: true } });
   save(); renderAll(); toast('Sample journal loaded');
 }
 async function clearAll() {
@@ -2437,7 +2474,7 @@ async function clearAll() {
   save(); renderAll(); toast('Journal cleared');
 }
 function drill(patch) {
-  Object.assign(state.ui, { tq: '', tmode: '', tasset: '', tpair: '', ttag: '', tout: '', tday: '', page: 1 }, patch);
+  Object.assign(state.ui, { tq: '', tmode: '', tasset: '', tpair: '', tsetup: '', tout: '', tday: '', page: 1 }, patch);
   setTab('trades');
 }
 
@@ -2476,14 +2513,13 @@ document.addEventListener('click', e => {
       break;
     }
     case 'close-dlg': a.closest('dialog').close(); break;
-    case 'curve': state.ui.curve = d.v; $$('[data-action=curve]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.v)); drawEquity(); break;
     case 'pair-metric': state.ui.pairMetric = d.v; $$('[data-action=pair-metric]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === d.v)); drawPairs(); break;
     case 'day': drill({ tday: d.date }); break;
     case 'drill-pair': drill({ tpair: d.pair }); break;
-    case 'drill-tag': drill({ ttag: d.tag }); break;
+    case 'drill-setup': drill({ tsetup: d.setup }); break;
     case 'goto-trades': setTab('trades'); break;
     case 'reset-filters': resetFilters(); break;
-    case 'clear-tfilters': Object.assign(state.ui, { tq: '', tmode: '', tasset: '', tpair: '', ttag: '', tout: '', tday: '', page: 1 }); renderTrades(); break;
+    case 'clear-tfilters': Object.assign(state.ui, { tq: '', tmode: '', tasset: '', tpair: '', tsetup: '', tout: '', tday: '', page: 1 }); renderTrades(); break;
     case 'clear-day': state.ui.tday = ''; state.ui.page = 1; renderTrades(); break;
     case 'pg-prev': state.ui.page--; renderTrades(); break;
     case 'pg-next': state.ui.page++; renderTrades(); break;
@@ -2539,7 +2575,7 @@ $('#c-step').addEventListener('input', () => { $('#c-step').dataset.auto = '0'; 
 $('#t-q').addEventListener('input', debounce(e => { state.ui.tq = e.target.value.trim(); state.ui.page = 1; renderTrades(); }, 120));
 $('#t-asset').addEventListener('change', e => { state.ui.tasset = e.target.value; state.ui.page = 1; renderTrades(); });
 $('#t-pair').addEventListener('change', e => { state.ui.tpair = e.target.value; state.ui.page = 1; renderTrades(); });
-$('#t-tag').addEventListener('change', e => { state.ui.ttag = e.target.value; state.ui.page = 1; renderTrades(); });
+$('#t-setup').addEventListener('change', e => { state.ui.tsetup = e.target.value; state.ui.page = 1; renderTrades(); });
 $('#t-out').addEventListener('change', e => { state.ui.tout = e.target.value; state.ui.page = 1; renderTrades(); });
 $('#t-per').addEventListener('change', e => { state.ui.per = +e.target.value; state.ui.page = 1; renderTrades(); });
 $('#f-trade').addEventListener('submit', e => { e.preventDefault(); saveTrade(); });
@@ -2597,11 +2633,13 @@ $('#f-gate').addEventListener('submit', async e => {
 });
 
 /* ================= JOURNAL UPGRADE ================= */
-const JT = { replayMonth: 'Replay Month', practiced: 'Practiced On', setup: 'Setup', taken: 'Taken', zone: 'Zone', cond: 'Market Condition', news: 'News Nearby', grade: 'Grade', checklist: 'Checklist Followed', rule: 'Rule Broken', plannedR: 'Planned R', exitType: 'Exit Type', mfe: 'Max Favorable R', mae: 'Max Adverse R', mistake: 'Mistake Tag', ssBF: 'Screenshot Before File', ssAF: 'Screenshot After File', actualR: 'Actual R (override)' };
+const JT = { replayMonth: 'Replay Month', practiced: 'Practiced On', setup: 'Setup', taken: 'Taken', cond: 'Market Condition', news: 'News Nearby', grade: 'Grade', checklist: 'Checklist Followed', rule: 'Rule Broken', plannedR: 'Planned R', exitType: 'Exit Type', mfe: 'Max Favorable R', mae: 'Max Adverse R', mistake: 'Mistake Tag', ssBF: 'Screenshot Before File', ssAF: 'Screenshot After File', actualR: 'Actual R (override)' };
 const JNUM = ['plannedR', 'mfe', 'mae', 'actualR'];
-const JOPT = { setup: 'M1_ACC,M1_DIST,M2_ACC,M2_DIST,OTHER', taken: 'Y,N', zone: 'Premium,Discount,Equilibrium', cond: 'Trending,Ranging,News-driven', news: 'Y,N', grade: 'A,B,C', checklist: 'Y,N', rule: 'none,supply_above,no_vp_confirm,news,early_entry,wrong_zone,liquidity,other', exitType: 'TP,SL,BE,Manual,Time', mistake: 'none,early,late,ignored_rule,bad_stop,liquidated' };
+const JOPT = { taken: 'Y,N', cond: 'Trending,Ranging,News-driven', news: 'Y,N', grade: 'A,B,C', checklist: 'Y,N', exitType: 'TP,SL,BE,Manual,Time' };
+/* free-text fields: these are only suggestions */
+const JSUG = { setup: ['M1_ACC', 'M1_DIST', 'M2_ACC', 'M2_DIST', 'OTHER'], rule: ['none', 'supply_above', 'no_vp_confirm', 'news', 'early_entry', 'wrong_zone', 'liquidity', 'other'], mistake: ['none', 'early', 'late', 'ignored_rule', 'bad_stop', 'liquidated'] };
 Object.keys(JOPT).forEach(k => { JOPT[k] = JOPT[k].split(','); });
-const JCOL = { replayMonth: 'replay_month', practiced: 'practiced', setup: 'setup', taken: 'taken', zone: 'zone', cond: 'cond', news: 'news', grade: 'grade', checklist: 'checklist', rule: 'rule', plannedR: 'planned_r', exitType: 'exit_type', mfe: 'mfe', mae: 'mae', mistake: 'mistake', ssBF: 'ss_before_file', ssAF: 'ss_after_file', actualR: 'actual_r' };
+const JCOL = { replayMonth: 'replay_month', practiced: 'practiced', setup: 'setup', taken: 'taken', cond: 'cond', news: 'news', grade: 'grade', checklist: 'checklist', rule: 'rule', plannedR: 'planned_r', exitType: 'exit_type', mfe: 'mfe', mae: 'mae', mistake: 'mistake', ssBF: 'ss_before_file', ssAF: 'ss_after_file', actualR: 'actual_r' };
 Object.keys(JT).forEach(k => { ALIASES[k] = [JT[k].toLowerCase().replace(/[^a-z0-9]/g, '')]; });
 state.weekly = {};
 function jnorm(t) {
@@ -2626,13 +2664,13 @@ const jfromrow = r => Object.fromEntries(Object.keys(JT).map(k => [k, r[JCOL[k]]
 const jcells = get => Object.fromEntries(Object.keys(JT).map(k => [k, JNUM.includes(k) ? parseNumLoose(get(k)) : String(get(k) || '').trim()]));
 const jcsv = t => Object.keys(JT).map(k => { const v = t[k] == null ? '' : String(t[k]); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; });
 const dash = '<span class="faint">—</span>';
-const jtd = t => `<td>${t.taken === 'N' ? '<span class="badge b-warn">SKIPPED</span>' : '<span class="badge b-yes">TAKEN</span>'}</td><td>${esc(t.setup) || dash}</td><td>${esc(t.grade) || dash}</td><td class="r ${sgnCls(t.aR)}">${isNum(t.aR) ? fmtNum(t.aR) + 'R' : '—'}</td><td>${t.rule && t.rule !== 'none' ? esc(t.rule) : dash}</td><td>${esc(t.replayMonth) || dash}</td>`;
+const jtd = t => `<td>${t.taken === 'N' ? '<span class="badge b-warn">SKIPPED</span>' : '<span class="badge b-yes">TAKEN</span>'}</td><td>${esc(t.setup) || dash}</td><td>${esc(t.grade) || dash}</td><td class="r ${sgnCls(t.aR)}">${isNum(t.aR) ? fmtNum(t.aR) + 'R' : '—'}</td><td>${t.rule && t.rule.toLowerCase() !== 'none' ? esc(t.rule) : dash}</td><td>${esc(t.replayMonth) || dash}</td>`;
 const JLBL = { replayMonth: 'Replay month (auto from date closed)', practiced: 'Practiced on', taken: 'Taken (N = skipped setup)', actualR: 'Actual R (override)', ssBF: 'Screenshot before: file name or link', ssAF: 'Screenshot after: file name or link' };
 function jfield(k) {
   const id = 'j-' + k; let c, extra = '';
   if (JOPT[k]) c = `<select class="sel" id="${id}">${(k === 'taken' ? [] : ['']).concat(JOPT[k]).map(o => `<option value="${o}">${o || '—'}</option>`).join('')}</select>`;
   else if (JNUM.includes(k)) c = `<input class="inp" type="number" step="any" id="${id}" inputmode="decimal">`;
-  else c = `<input class="inp" id="${id}" autocomplete="off" ${k === 'practiced' ? 'type="date"' : k === 'replayMonth' ? 'maxlength="7" placeholder="YYYY-MM"' : 'maxlength="80"'} ${k === 'ssBF' || k === 'ssAF' ? 'placeholder="e.g. EURUSD-entry.png or https://…"' : ''}>`;
+  else c = `<input class="inp" id="${id}" autocomplete="off" ${k === 'practiced' ? 'type="date"' : k === 'replayMonth' ? 'maxlength="7" placeholder="YYYY-MM"' : 'maxlength="80"'} ${JSUG[k] ? `list="dl-${k}" placeholder="Pick or type your own"` : ''} ${k === 'ssBF' || k === 'ssAF' ? 'placeholder="e.g. EURUSD-entry.png or https://…"' : ''}>`;
   if (k === 'replayMonth') extra = '<div class="hint" id="rm-hint"></div>';
   else if (k === 'ssBF' || k === 'ssAF') extra = `<div class="hint" id="ss-${k}-hint"></div>`;
   else if (k === 'actualR') extra = '<div class="hint">Blank = worked out from Entry, Stop and Exit.</div>';
@@ -2667,7 +2705,6 @@ function autoReplayMonth() {
   if (state.ui.rmAuto && isIso(d)) $('#j-replayMonth').value = d.slice(0, 7);
   syncModalExtras();
 }
-function jtf(v) { const s = $('#f-tf'); if (v && ![...s.options].some(o => o.value === v)) s.add(new Option(v, v)); s.value = v || ''; }
 function jfill(p) { Object.keys(JT).forEach(k => { let v = p[k]; if (k === 'practiced' && !v) v = todayISO(); if (k === 'taken' && !v) v = 'Y'; $('#j-' + k).value = v == null ? '' : v; }); }
 function jread() {
   const o = {};
@@ -2703,7 +2740,7 @@ function renderStats() {
   el.innerHTML = '<div class="note" style="margin-bottom:10px">Taken trades use the current scope and date filters. Win % and R use Actual R. Skipped setups appear only in the comparison and rule tables.</div>' +
     gTable('Taken (Y) vs skipped (N)', grp(L.concat(S), t => (t.taken === 'N' ? 'Skipped (N)' : 'Taken (Y)'))) +
     gTable('Checklist followed', grp(L, t => (t.checklist === 'Y' ? 'Followed (Y)' : t.checklist === 'N' ? 'Not followed (N)' : ''))) +
-    gTable('Rule broken: count and R lost (taken and skipped)', grp(L.concat(S).filter(t => t.rule && t.rule !== 'none'), t => t.rule), true) +
+    gTable('Rule broken: count and R lost (taken and skipped)', grp(L.concat(S).filter(t => t.rule && t.rule.toLowerCase() !== 'none'), t => t.rule), true) +
     `<div class="card edge-sec"><div class="card-title">Planned R vs actual R</div><dl class="kv"><div><dt>Avg planned R</dt><dd>${rf(pa)}</dd><small>${pl.length} trades with both</small></div><div><dt>Avg actual R</dt><dd class="${sgnCls(aa)}">${rf(aa)}</dd><small>same trades</small></div></dl></div>` +
     sp.map(([n, f]) => gTable('By ' + n.toLowerCase(), grp(L, f))).join('');
 }
@@ -2712,7 +2749,7 @@ function renderWeekly() {
   const el = $('#v-weekly'), day = state.ui.wday || todayISO(), d = dow(day), mon = addDays(day, d === 0 ? -6 : 1 - d), sun = addDays(mon, 6);
   const wk = state.trades.filter(t => t.practiced && t.practiced >= mon && t.practiced <= sun);
   const months = new Set(wk.map(t => t.replayMonth).filter(Boolean)), ck = wk.filter(t => t.checklist);
-  const cnt = {}; wk.forEach(t => { if (t.rule && t.rule !== 'none') cnt[t.rule] = (cnt[t.rule] || 0) + 1; });
+  const cnt = {}; wk.forEach(t => { if (t.rule && t.rule.toLowerCase() !== 'none') cnt[t.rule] = (cnt[t.rule] || 0) + 1; });
   const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3);
   el.innerHTML = `<div class="row" style="margin-bottom:10px"><label class="lbl" for="w-day" style="margin:0">Week containing</label><input class="inp" type="date" id="w-day" value="${day}" style="width:auto"><span class="scope-note">Mon ${mon} to Sun ${sun}, by Practiced On date</span></div>
   <div class="grid kpis">${kpi('Sessions', String(months.size), 'distinct replay months', 'accent')}${kpi('Trades logged', String(wk.length), 'including skipped', 'green')}${kpi('Checklist followed', ck.length ? fmtPct(ck.filter(t => t.checklist === 'Y').length / ck.length, 0) : '—', `${ck.length} answered`, 'amber')}</div>
