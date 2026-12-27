@@ -67,7 +67,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 .dot.ok{background:var(--green);box-shadow:0 0 6px var(--green)}
 .dot.warn{background:var(--amber)}
 .hdr-actions{display:flex;align-items:center;gap:6px;margin-left:auto}
-.menu-btn{display:none}
+.menu-btn{display:inline-flex}
+@media (min-width:901px){.app.side-hidden{grid-template-columns:minmax(0,1fr)}.app.side-hidden .side{display:none}}
+/* keep the date in view while scrolling across the trade columns */
+#t-table th:first-child,#t-table td:first-child:not([colspan]){position:sticky;left:0;background:var(--surface);box-shadow:1px 0 0 var(--border2)}
+#t-table td:first-child{z-index:1}
+#t-table th:first-child{z-index:3;background:var(--surface2)}
 
 .side{background:var(--surface);border-right:1px solid var(--border);overflow-y:auto;padding:14px 14px 18px;display:flex;flex-direction:column;gap:18px;min-height:0}
 .section-title{font:700 10px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--text-faint);border-left:2px solid var(--border2);padding-left:8px;margin-bottom:9px}
@@ -391,7 +396,7 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
 </div>
 <div class="app">
   <header class="hdr">
-    <button class="btn btn-sm menu-btn" data-action="menu" aria-label="Open filters and data menu" aria-controls="side"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <button class="btn btn-sm menu-btn" data-action="menu" aria-label="Show or hide the sidebar" title="Show or hide the sidebar ( [ )" aria-controls="side" aria-expanded="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     <div class="brand">FX Journal<span class="tag">v1.0</span></div>
     <span class="vsep"></span>
     <div class="pings" role="status" aria-label="Status">
@@ -468,12 +473,18 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
         <button role="tab" id="tab-edge" data-tab="edge" aria-selected="false" aria-controls="v-edge">Edge</button>
         <button role="tab" id="tab-stats" data-tab="stats" aria-selected="false" aria-controls="v-stats">Stats</button>
         <button role="tab" id="tab-weekly" data-tab="weekly" aria-selected="false" aria-controls="v-weekly">Weekly</button>
+        <button role="tab" id="tab-sessions" data-tab="sessions" aria-selected="false" aria-controls="v-sessions">Sessions</button>
       </div>
       <span class="scope-note" id="scopeNote" aria-live="polite"></span>
     </div>
 
     <div class="views">
       <section class="view" id="v-dash" role="tabpanel" aria-labelledby="tab-dash"></section>
+
+      <section class="view" id="v-sessions" role="tabpanel" aria-labelledby="tab-sessions" hidden>
+        <div class="tr-tools" style="margin-bottom:10px"><label class="sr" for="ss-mode">Test type</label><select class="sel" id="ss-mode" style="width:auto"><option value="">All test types</option><option value="live">Live</option><option value="forward">Forward test</option><option value="backtest">Backtest</option></select></div>
+        <div id="t-sess"></div>
+      </section>
 
       <section class="view fixed" id="v-trades" role="tabpanel" aria-labelledby="tab-trades" hidden>
         <div class="tr-tools">
@@ -493,7 +504,6 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
           </select>
           <button class="btn btn-sm" data-action="clear-tfilters"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg> Clear</button>
         </div>
-        <div id="t-sess"></div>
         <div class="card table-card">
           <div class="meta">
             <span id="t-count">No trades</span>
@@ -749,8 +759,8 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
     <p>Everything stays in this browser. Nothing is uploaded. Clearing site data removes the journal, so export a CSV now and then as a backup.</p>
     <h3>Keyboard</h3>
     <ul>
-      <li><kbd>N</kbd> add a trade &nbsp; <kbd>/</kbd> search trades &nbsp; <kbd>1</kbd>–<kbd>5</kbd> switch section</li>
-      <li><kbd>1</kbd> Dashboard &nbsp; <kbd>2</kbd> Trades &nbsp; <kbd>3</kbd> Calculator &nbsp; <kbd>4</kbd> Analytics &nbsp; <kbd>5</kbd> Summary</li>
+      <li><kbd>N</kbd> add a trade &nbsp; <kbd>/</kbd> search trades &nbsp; <kbd>[</kbd> show or hide the sidebar</li>
+      <li><kbd>1</kbd> Dashboard &nbsp; <kbd>2</kbd> Trades &nbsp; <kbd>3</kbd> Calculator &nbsp; <kbd>4</kbd> Analytics &nbsp; <kbd>5</kbd> Summary &nbsp; <kbd>6</kbd> Edge &nbsp; <kbd>7</kbd> Stats &nbsp; <kbd>8</kbd> Weekly &nbsp; <kbd>9</kbd> Sessions</li>
       <li><kbd>Ctrl</kbd>/<kbd>&#8984;</kbd> + <kbd>Enter</kbd> saves the trade form</li>
     </ul>
     <h3>How numbers are worked out</h3>
@@ -1553,6 +1563,7 @@ function onSignedOut() {
 }
 async function initAuth() {
   showGate('loading');
+  if (!sb) { $('#gate-loading').textContent = 'Could not load the sign-in service. Check your connection, then reload the page.'; return; }
   try {
     const { data: { session } } = await sb.auth.getSession();
     if (session && session.user) await onSignedIn(session.user);
@@ -2117,8 +2128,12 @@ function sessionTable(list) {
   };
   const mixed = new Set(L.map(t => t.mode)).size > 1;
   const names = [...new Set(L.map(t => t.setup || ''))].sort();
-  return `<div class="card" style="margin-bottom:10px"><div class="card-title">Setup by session</div>${mixed ? '<div class="note" style="margin-bottom:8px">This mixes test types. Use the type filter above to see live trades only.</div>' : ''}<div style="overflow-x:auto"><table class="tbl compact"><thead><tr><th>Setup</th>${SESSIONS.map(n => `<th class="r">${n}</th>`).join('')}</tr></thead><tbody>` +
+  return `<div class="card" style="margin-bottom:10px"><div class="card-title">Setup by session</div>${mixed ? '<div class="note" style="margin-bottom:8px">This mixes test types. Choose Live above to see live trades only.</div>' : ''}<div style="overflow-x:auto"><table class="tbl compact"><thead><tr><th>Setup</th>${SESSIONS.map(n => `<th class="r">${n}</th>`).join('')}</tr></thead><tbody>` +
     names.map(n => `<tr><td>${esc(n) || 'No setup'}</td>${SESSIONS.map(x => cell(L.filter(t => (t.setup || '') === n && t.session === x))).join('')}</tr>`).join('') + '</tbody></table></div></div>';
+}
+function renderSessions() {
+  const m = state.ui.smode || '';
+  $('#t-sess').innerHTML = sessionTable(D.view.filter(t => !m || t.mode === m));
 }
 function renderTrades() {
   const u = state.ui;
@@ -2128,7 +2143,6 @@ function renderTrades() {
   u.tsetup = fillSelect($('#t-setup'), [['', 'All setups'], ...setups.map(p => [p, p]), ...(D.all.some(t => !t.setup) ? [['__none__', 'No setup']] : [])], u.tsetup);
   $('#t-out').value = u.tout;
   $('#t-asset').value = u.tasset; $('#t-mode').value = u.tmode || '';
-  $('#t-sess').innerHTML = sessionTable(filteredTrades());
   $('#t-head').innerHTML = '<tr>' + COLS.map(([k, l, c]) =>
     `<th class="${c || ''}" aria-sort="${u.sort.key === k ? (u.sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button class="th" data-sort="${k}">${l === 'P&L' ? 'P&amp;L' : l}${u.sort.key === k ? (u.sort.dir > 0 ? ' \u25B2' : ' \u25BC') : ''}</button></th>`).join('') +
     '<th><span class="th"><span class="sr">Actions</span></span></th></tr>';
@@ -2269,6 +2283,18 @@ function renderEdge() {
 }
 
 /* ---------- Analytics / chrome ---------- */
+const SIDE_KEY = 'fxj-side-hidden', narrow = () => window.matchMedia('(max-width:900px)').matches;
+function setSide(hidden) {
+  $('.app').classList.toggle('side-hidden', hidden);
+  $('[data-action="menu"]').setAttribute('aria-expanded', !hidden);
+}
+function toggleSide() {
+  const hidden = !$('.app').classList.contains('side-hidden');
+  setSide(hidden);
+  try { localStorage.setItem(SIDE_KEY, hidden ? '1' : ''); } catch (e) { /* preference only */ }
+  renderActive(); // charts redraw to the new width
+}
+try { setSide(localStorage.getItem(SIDE_KEY) === '1'); } catch (e) { /* storage unavailable */ }
 function setTab(t) {
   state.ui.tab = t;
   $$('.view').forEach(v => (v.hidden = v.id !== 'v-' + t));
@@ -2285,6 +2311,7 @@ function renderActive() {
   else if (t === 'edge') renderEdge();
   else if (t === 'stats') renderStats();
   else if (t === 'weekly') renderWeekly();
+  else if (t === 'sessions') renderSessions();
   else renderAnalytics();
 }
 function presetFrom(p, anchor) {
@@ -2537,7 +2564,7 @@ document.addEventListener('click', e => {
   if (!a) return;
   const d = a.dataset;
   switch (d.action) {
-    case 'menu': $('#side').classList.contains('open') ? closeMenu() : openMenu(); break;
+    case 'menu': if (narrow()) $('#side').classList.contains('open') ? closeMenu() : openMenu(); else toggleSide(); break;
     case 'menu-close': closeMenu(); break;
     case 'add': openTrade(); break;
     case 'edit': openTrade(d.id); break;
@@ -2603,13 +2630,15 @@ document.addEventListener('keydown', e => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
   if (typing || e.ctrlKey || e.metaKey || e.altKey || $('dialog[open]')) return;
   if (e.key === 'n') { e.preventDefault(); openTrade(); }
+  else if (e.key === '[' && !narrow()) toggleSide();
   else if (e.key === '/') { e.preventDefault(); setTab('trades'); $('#t-q').focus(); }
-  else if (/^[1-8]$/.test(e.key)) setTab(['dash', 'trades', 'calc', 'analytics', 'summary', 'edge', 'stats', 'weekly'][+e.key - 1]);
+  else if (/^[1-9]$/.test(e.key)) setTab(['dash', 'trades', 'calc', 'analytics', 'summary', 'edge', 'stats', 'weekly', 'sessions'][+e.key - 1]);
 });
 $$('input[name=scope]').forEach(r => r.addEventListener('change', () => setScope(r.value)));
 ['#d-from', '#d-to'].forEach(id => $(id).addEventListener('change', () => {
   state.ui.from = $('#d-from').value; state.ui.to = $('#d-to').value; state.ui.preset = null; renderAll();
 }));
+$('#ss-mode').addEventListener('change', e => { state.ui.smode = e.target.value; renderSessions(); });
 $('#t-mode').addEventListener('change', e => { state.ui.tmode = e.target.value; state.ui.page = 1; renderTrades(); });
 $('#v-edge').addEventListener('change', e => { if (e.target.id === 'e-mode') { state.ui.emode = e.target.value; renderEdge(); } });
 $('#c-step').addEventListener('input', () => { $('#c-step').dataset.auto = '0'; });
