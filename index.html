@@ -450,6 +450,7 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
       <div><span>Trades</span><span id="s-trades">0</span></div>
       <div><span>In view</span><span id="s-view">0</span></div>
       <div><span>Balance</span><span id="s-bal">—</span></div>
+      <div><span>Live bal.</span><span id="s-live">—</span></div>
       <div><span>Last trade</span><span id="s-last">—</span></div>
       <div><span>Storage</span><span id="s-store">Browser</span></div>
     </div>
@@ -763,7 +764,7 @@ dialog::backdrop{background:rgba(5,5,10,.66)}
       <li><b>Sharpe</b> = average daily return ÷ its standard deviation × vperiods per year (change in Settings).</li>
     </ul>
     <h3>Import format</h3>
-    <p>CSV with a header row containing <code>Date</code>, <code>Side</code> (Long or Short) and <code>PnL</code>. Optional: <code>Account Size</code>, <code>Pair</code>, <code>Asset Type</code> (Forex or Crypto), <code>Time Frame</code>, <code>Lots</code>, <code>Entry</code>, <code>Exit</code>, <code>Stop</code>, <code>Risk</code>, <code>Screenshot Before</code>, <code>Screenshot After</code>, <code>Setup</code>, <code>Notes</code>, <code>Entry Time (Amsterdam)</code>. Dates read as YYYY-MM-DD, M/D/YYYY or D.M.YYYY. Semicolon files with decimal commas work too.</p>
+    <p>CSV with a header row containing <code>Date</code>, <code>Side</code> (Long or Short) and <code>PnL</code>. Optional: <code>Account Size</code>, <code>Pair</code>, <code>Asset Type</code> (Forex or Crypto), <code>Time Frame</code>, <code>Lots</code>, <code>Entry</code>, <code>Exit</code>, <code>Stop</code>, <code>Risk</code>, <code>Screenshot Before</code>, <code>Screenshot After</code>, <code>Strategy</code>, <code>Notes</code>. Dates read as YYYY-MM-DD, M/D/YYYY or D.M.YYYY. Semicolon files with decimal commas work too.</p>
   </div>
   <div class="dlg-f"><button type="button" class="btn btn-blue" data-action="close-dlg">Got it</button></div>
 </dialog>
@@ -1372,6 +1373,7 @@ function cleanSettings(o) {
   out.periods = [252, 260, 365].includes(o.periods) ? o.periods : d.periods;
   out.rf = isNum(o.rf) && o.rf >= 0 ? o.rf : 0;
   out.sharpeMode = o.sharpeMode === 'active' ? 'active' : 'all';
+  out.plans = Object.fromEntries(Object.entries(o.plans && typeof o.plans === 'object' ? o.plans : {}).map(([k, v]) => [k, String(v).slice(0, 600)]).filter(([, v]) => v.trim()));
   return out;
 }
 function load() {
@@ -1933,6 +1935,38 @@ function renderAnalytics() {
 }
 
 /* ---------- Summary ---------- */
+const MODES = ['live', 'forward', 'backtest'], MIN_SAMPLE = 30;
+const tradeR = t => (isNum(aR(t)) ? aR(t) : isNum(t.rMult) ? t.rMult : null);
+const avgOf = a => (a.length ? sum(a) / a.length : null);
+const share = (a, fn) => (a.length ? `${fmtPct(a.filter(fn).length / a.length, 0)} <span class="faint">of ${a.length}</span>` : '—');
+/* results and discipline, kept apart for live, forward test and backtest */
+function modeTable() {
+  const start = state.settings.startBalance, limit = state.settings.riskPct / 100;
+  const groups = MODES.map(m => D.all.filter(t => t.mode === m));
+  const row = (label, fn) => `<tr><td>${label}</td>${groups.map(a => `<td class="r">${fn(a)}</td>`).join('')}</tr>`;
+  const signed = (v, text) => (isNum(v) ? `<b class="${sgnCls(v)}">${text}</b>` : '—');
+  return `<div class="card" style="margin-top:10px"><div class="card-title">Live vs forward vs backtest (all taken trades)</div><div style="overflow-x:auto"><table class="tbl compact"><thead><tr><th></th>${MODES.map(m => `<th class="r">${MODE_LBL[m]}</th>`).join('')}</tr></thead><tbody>` +
+    row('Trades', a => a.length) +
+    row('Gain on starting balance', a => { const g = a.length ? sum(a.map(t => t.pnl || 0)) / start : null; return signed(g, fmtPct(g, 2, true)); }) +
+    row('P&amp;L', a => { const p = a.length ? sum(a.map(t => t.pnl || 0)) : null; return signed(p, fmtMoney(p, true)); }) +
+    row('Win rate', a => share(a, t => t.pnl > 0)) +
+    row('Average R', a => { const r = a.map(tradeR).filter(isNum), v = avgOf(r); return signed(v, rf(v)) + (r.length ? ` <span class="faint">(${r.length})</span>` : ''); }) +
+    row(`Risk within ${state.settings.riskPct}% limit`, a => share(a.filter(t => isNum(t.risk) && t.equity > 0), t => t.risk / t.equity <= limit + 1e-9)) +
+    row('No risk amount logged', a => a.filter(t => !isNum(t.risk)).length) +
+    row('Checklist followed', a => share(a.filter(t => t.checklist), t => t.checklist === 'Y')) +
+    row('No rule broken', a => share(a.filter(t => t.rule), t => t.rule.toLowerCase() === 'none')) +
+    '</tbody></table></div></div>';
+}
+/* one written, testable rule set per setup, with its sample size */
+function planCard() {
+  const plans = state.settings.plans || {};
+  const names = [...new Set(D.all.map(t => t.setup).filter(Boolean).concat(Object.keys(plans)))].sort();
+  return '<div class="card" style="margin-top:10px"><div class="card-title">Trading plan: the rules you are testing</div>' +
+    (names.length ? names.map((n, i) => {
+      const c = MODES.map(m => `${MODE_LBL[m]} ${D.all.filter(t => t.setup === n && t.mode === m).length}/${MIN_SAMPLE}`).join(' · ');
+      return `<div style="margin-bottom:10px"><label class="lbl" for="plan-${i}">${esc(n)} <span class="faint">${c}</span></label><textarea class="txt" id="plan-${i}" data-plan="${esc(n)}" rows="3" maxlength="600" placeholder="Entry trigger, stop, target, session, and when NOT to take it">${esc(plans[n] || '')}</textarea></div>`;
+    }).join('') : '<div class="note">Add a setup to a trade, then write its rules here.</div>') + '</div>';
+}
 function summaryStats(list) {
   const n = list.length;
   const wins = list.filter(t => isNum(t.pnl) && t.pnl > 0).length;
@@ -1953,7 +1987,7 @@ function renderSummary() {
     const rNote = s.rCount ? `${s.rCount} of ${s.n} trade${s.n === 1 ? '' : 's'} logged a risk amount` : 'Log a risk amount per trade to see R multiples';
     const start = state.settings.startBalance, gain = (D.balance - start) / start;
     const cards = [
-      kpi('Total account gain', fmtPct(gain, 2, true), `${fmtMoney(D.balance - start, true)} on ${fmtMoney(start)} · all trades`, gain < 0 ? 'red' : 'green', sgnCls(gain)),
+      kpi('Total account gain', fmtPct(gain, 2, true), `${fmtMoney(D.balance - start, true)} on ${fmtMoney(start)} · live + forward + backtest`, gain < 0 ? 'red' : 'green', sgnCls(gain)),
       kpi('Total trades', String(s.n), `${state.ui.scope === 'all' ? 'All sides' : state.ui.scope === 'long' ? 'Long only' : 'Short only'}`, 'accent'),
       kpi('Total wins', String(s.wins), 'winning trades', 'green', 'pos'),
       kpi('Total losses', String(s.losses), 'losing trades', 'red', s.losses ? 'neg' : ''),
@@ -1963,7 +1997,7 @@ function renderSummary() {
       kpi('Best trade R', isNum(s.bestR) ? fmtNum(s.bestR) + 'R' : '—', 'largest R multiple', 'green', s.bestR > 0 ? 'pos' : ''),
       kpi('Worst trade R', isNum(s.worstR) ? fmtNum(s.worstR) + 'R' : '—', 'smallest R multiple', 'red', s.worstR < 0 ? 'neg' : ''),
     ];
-    el.innerHTML = `<div class="grid kpis">${cards.join('')}</div>`;
+    el.innerHTML = `<div class="grid kpis">${cards.join('')}</div>` + modeTable() + planCard();
   });
 }
 function drawDaily() {
@@ -2076,9 +2110,14 @@ function tradeRow(t) {
 function sessionTable(list) {
   const L = list.filter(t => t.taken !== 'N' && t.session);
   if (!L.length) return '<div class="note" style="margin-bottom:10px">Add an entry time to your trades to compare setups by session.</div>';
-  const cell = a => { if (!a.length) return '<td class="r faint">—</td>'; const p = sum(a.map(t => t.pnl || 0)); return `<td class="r">${a.length} · ${fmtPct(a.filter(t => t.pnl > 0).length / a.length, 0)} won<br><b class="${sgnCls(p)}">${fmtMoney(p, true)}</b></td>`; };
+  const cell = a => {
+    if (!a.length) return '<td class="r faint">—</td>';
+    const p = sum(a.map(t => t.pnl || 0)), r = a.map(tradeR).filter(isNum), v = avgOf(r), ret = avgOf(a.map(t => t.ret).filter(isNum));
+    return `<td class="r"><b class="${sgnCls(v)}">${isNum(v) ? rf(v) + ' avg' : 'No R yet'}</b>${r.length && r.length < a.length ? ` <span class="faint">(${r.length} with R)</span>` : ''}<br><span class="${sgnCls(ret)}">${fmtPct(ret, 2, true)} avg</span><br>${a.length} · ${fmtPct(a.filter(t => t.pnl > 0).length / a.length, 0)} won · ${fmtMoney(p, true)}${a.length < MIN_SAMPLE ? '<br><span class="badge b-warn">TOO EARLY</span>' : ''}</td>`;
+  };
+  const mixed = new Set(L.map(t => t.mode)).size > 1;
   const names = [...new Set(L.map(t => t.setup || ''))].sort();
-  return `<div class="card" style="margin-bottom:10px"><div class="card-title">Setup by session</div><div style="overflow-x:auto"><table class="tbl compact"><thead><tr><th>Setup</th>${SESSIONS.map(n => `<th class="r">${n}</th>`).join('')}</tr></thead><tbody>` +
+  return `<div class="card" style="margin-bottom:10px"><div class="card-title">Setup by session</div>${mixed ? '<div class="note" style="margin-bottom:8px">This mixes test types. Use the type filter above to see live trades only.</div>' : ''}<div style="overflow-x:auto"><table class="tbl compact"><thead><tr><th>Setup</th>${SESSIONS.map(n => `<th class="r">${n}</th>`).join('')}</tr></thead><tbody>` +
     names.map(n => `<tr><td>${esc(n) || 'No setup'}</td>${SESSIONS.map(x => cell(L.filter(t => (t.setup || '') === n && t.session === x))).join('')}</tr>`).join('') + '</tbody></table></div></div>';
 }
 function renderTrades() {
@@ -2268,6 +2307,7 @@ function syncChrome() {
   $('#s-trades').textContent = D.all.length;
   $('#s-view').textContent = D.view.length;
   $('#s-bal').textContent = fmtMoney(D.balance);
+  $('#s-live').textContent = fmtMoney(state.settings.startBalance + sum(D.all.filter(t => t.mode === 'live').map(t => t.pnl || 0)));
   $('#s-last').textContent = D.all.length ? D.anchor : '—';
   $('#s-store').textContent = CLOUD_ENABLED ? (cloudUser ? `Cloud · ${cloudUser.email}` : 'Cloud (signed out)') : (storageOk ? 'This browser' : 'Off');
   $('#pingData').className = 'dot' + (D.all.length ? ' ok' : ' warn');
@@ -2427,6 +2467,7 @@ function saveSettings() {
   if (!ok) return;
   const num = (id, min, def) => { const v = $('#' + id).valueAsNumber; return Number.isFinite(v) && v >= min ? v : def; };
   state.settings = cleanSettings({
+    plans: state.settings.plans,
     startBalance: start, currency: cur, riskPct: num('s-risk', 0.0001, state.settings.riskPct), leverage: num('s-lev', 1, state.settings.leverage),
     periods: +$('#s-per').value, rf: num('s-rf', 0, 0), sharpeMode: $('#s-mode').value,
   });
@@ -2579,6 +2620,12 @@ $('#t-setup').addEventListener('change', e => { state.ui.tsetup = e.target.value
 $('#t-out').addEventListener('change', e => { state.ui.tout = e.target.value; state.ui.page = 1; renderTrades(); });
 $('#t-per').addEventListener('change', e => { state.ui.per = +e.target.value; state.ui.page = 1; renderTrades(); });
 $('#f-trade').addEventListener('submit', e => { e.preventDefault(); saveTrade(); });
+$('#v-summary').addEventListener('change', e => {
+  const name = e.target.dataset.plan;
+  if (name === undefined) return;
+  state.settings = cleanSettings(Object.assign({}, state.settings, { plans: Object.assign({}, state.settings.plans, { [name]: e.target.value }) }));
+  save();
+});
 $('#f-settings').addEventListener('submit', e => { e.preventDefault(); saveSettings(); });
 $('#f-date').addEventListener('change', updateAcctPlaceholder);
 ['input', 'change'].forEach(ev => $('#f-date').addEventListener(ev, autoReplayMonth));
